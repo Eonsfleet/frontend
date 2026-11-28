@@ -99,6 +99,15 @@ export default function UserManagementPage() {
         onError: () => toast.error('Account removal failed')
     })
 
+    const { mutate: resendInvite, isPending: isResending, variables: resendingId } = useMutation({
+        mutationFn: (id: string | number) => api.resendInvite(id),
+        onSuccess: () => toast.success('Invitation sent'),
+        onError: (err) => {
+            const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+            toast.error(msg ?? 'Could not send the invitation')
+        },
+    })
+
     const { mutate: resetPassword, isPending: isResetting } = useMutation({
         mutationFn: (email: string) => api.requestResetPassword(email),
         onSuccess: () => toast.success('Security OTP dispatched to user email'),
@@ -265,6 +274,23 @@ export default function UserManagementPage() {
                                                 {u.attributes.last_login || 'Never logged in'}
                                             </td>
                                             <td className="px-6 py-4 text-right">
+                                                {u.attributes.status === 'pending_activation' && !u.attributes.last_login && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-8 text-slate-600 hover:text-slate-900"
+                                                        title="Resend invite"
+                                                        onClick={() => resendInvite(u.id)}
+                                                        disabled={isResending && resendingId === u.id}
+                                                    >
+                                                        {isResending && resendingId === u.id ? (
+                                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                                        ) : (
+                                                            <Mail className="w-4 h-4" />
+                                                        )}
+                                                        <span className="ml-1.5 text-xs">Resend invite</span>
+                                                    </Button>
+                                                )}
                                                 <Popover
                                                     open={confirmDeleteId === u.id}
                                                     onOpenChange={(open) => setConfirmDeleteId(open ? u.id : null)}

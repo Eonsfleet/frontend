@@ -48,6 +48,12 @@ export const deleteUser = async (id: string | number): Promise<{ message: string
     return response.data
 }
 
+/** Email the user a fresh link to set their password. Only valid for a user who has never logged in. */
+export const resendInvite = async (id: string | number): Promise<{ message: string }> => {
+    const response = await apiClient.post<{ message: string }>(`/users/${id}/resend-invite`)
+    return response.data
+}
+
 export const requestResetPassword = async (email: string): Promise<{ message: string }> => {
     const response = await apiClient.post<{ message: string }>('/auth/password/new-otp', { email })
     return response.data
