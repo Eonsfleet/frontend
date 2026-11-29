@@ -60,3 +60,20 @@ describe('helpers', () => {
         expect(r?.state).toBe('online')
     })
 })
+
+describe('deviceStatusBreakdown', () => {
+    it('falls back to online/offline when the connectivity block is absent', async () => {
+        const { deviceStatusBreakdown } = await import('@/lib/connectivity')
+        const rows = deviceStatusBreakdown({ online: 5, offline: 2 })
+        expect(rows.map((r) => [r.key, r.value])).toEqual([['online', 5], ['offline', 2]])
+    })
+    it('counts delayed as online and hides empty extra states', async () => {
+        const { deviceStatusBreakdown } = await import('@/lib/connectivity')
+        const rows = deviceStatusBreakdown({
+            connectivity: { online: 4, delayed: 1, signal_lost: 2, offline: 0, dormant: 0, not_connected: 3 },
+        })
+        expect(rows.map((r) => [r.key, r.value])).toEqual([
+            ['online', 5], ['signal_lost', 2], ['offline', 0], ['not_connected', 3],
+        ])
+    })
+})

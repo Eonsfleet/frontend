@@ -305,3 +305,36 @@ export function formatWindow(minutes: number): string {
   if (minutes % 60 === 0) return `${minutes / 60} h`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
+
+export const CONNECTIVITY_CHART_COLOR: Record<string, string> = {
+  online: "#10b981",
+  signal_lost: "#f59e0b",
+  offline: "#ef4444",
+  dormant: "#94a3b8",
+  not_connected: "#7dd3fc",
+};
+
+/**
+ * Summary rows for a device-status response. "Online" is online + delayed. Without the
+ * `connectivity` block (older backend) it falls back to the plain online/offline numbers.
+ * Zero-count extra states are left out so the chart stays calm.
+ */
+export function deviceStatusBreakdown(
+  summary: { online?: number; offline?: number; connectivity?: Partial<ConnectivityCounts> | null } | null | undefined,
+): { key: string; name: string; value: number; color: string }[] {
+  const c = summary?.connectivity;
+  if (!c) {
+    return [
+      { key: "online", name: "Online", value: summary?.online ?? 0, color: CONNECTIVITY_CHART_COLOR.online },
+      { key: "offline", name: "Offline", value: summary?.offline ?? 0, color: CONNECTIVITY_CHART_COLOR.offline },
+    ];
+  }
+  const rows = [
+    { key: "online", name: "Online", value: reportingCount(c), color: CONNECTIVITY_CHART_COLOR.online },
+    { key: "signal_lost", name: "Signal lost", value: c.signal_lost ?? 0, color: CONNECTIVITY_CHART_COLOR.signal_lost },
+    { key: "offline", name: "Offline", value: c.offline ?? 0, color: CONNECTIVITY_CHART_COLOR.offline },
+    { key: "dormant", name: "Dormant", value: c.dormant ?? 0, color: CONNECTIVITY_CHART_COLOR.dormant },
+    { key: "not_connected", name: "Not yet connected", value: c.not_connected ?? 0, color: CONNECTIVITY_CHART_COLOR.not_connected },
+  ];
+  return rows.filter((r) => r.key === "online" || r.key === "offline" || r.value > 0);
+}

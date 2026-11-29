@@ -1,5 +1,6 @@
 "use client";
 
+import { deviceStatusBreakdown } from "@/lib/connectivity";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { VehicleStatusChart } from "@/components/dashboard/VehicleStatusChart";
 import { DashboardMap } from "@/components/dashboard/DashboardMap";
@@ -183,12 +184,9 @@ export default function DashboardPage() {
   // Connectivity summary — sourced directly from GET /analytics/gps/device-status,
   // the backend's own device-connectivity tally, rather than derived from a vehicle list.
   const dynamicDeviceStatusData = useMemo(() => {
-    const online = deviceStatus?.online ?? 0;
-    const offline = deviceStatus?.offline ?? 0;
-    return [
-      { name: "Online", value: online, color: "#10b981" },
-      { name: "Offline", value: offline, color: "#ef4444" },
-    ];
+    // Online = online + delayed; signal lost / dormant / not yet connected appear only when
+    // the backend sends the connectivity breakdown, otherwise the plain online/offline pair.
+    return deviceStatusBreakdown(deviceStatus).map(({ name, value, color }) => ({ name, value, color }));
   }, [deviceStatus]);
 
   const dynamicVehicleStats = [
@@ -314,7 +312,10 @@ export default function DashboardPage() {
         const lng = parseFloat(String(loc.longitude ?? 0));
         if (!lat || !lng || isNaN(lat) || isNaN(lng)) return null;
 
-        const isOnline = v.attributes?.is_online ?? false;
+        // A signal-lost tracker is silent, not dead: keep its last motion status.
+        const isOnline =
+          (v.attributes?.is_online ?? false) ||
+          v.attributes?.connectivity?.state === "signal_lost";
         const vehicleStatus = (v.attributes?.status || "").toLowerCase();
 
         let status: string;

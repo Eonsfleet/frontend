@@ -59,6 +59,8 @@ export interface DeviceStatusSummary {
     online: number
     offline: number
     connected_to_vehicle: number
+    /** Per-state counts; absent on older backends (fall back to online/offline). */
+    connectivity?: import('@/lib/connectivity').ConnectivityCounts
 }
 
 // ── dashboard/alerts ─────────────────────────────────────────────────────────
