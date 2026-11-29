@@ -240,6 +240,11 @@ export function VehicleTable({
                 {summary.lifetime ?? "—"}
               </span>
               <div className="flex items-center gap-1.5">
+                {summary.today && odo.today_km !== 0 && (
+                  <span className="text-[10px] text-slate-500">
+                    +{summary.today} today
+                  </span>
+                )}
                 <OdometerBadge odometer={odo} />
               </div>
             </div>
