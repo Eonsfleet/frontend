@@ -19,6 +19,9 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Vehicle } from "@/types";
+import { ConnectivityBadge } from "@/components/connectivity/ConnectivityBadge";
+import { useConnectivityWindows } from "@/hooks/useConnectivityWindows";
+import { pickConnectivity } from "@/lib/connectivity";
 import { OdometerBadge } from "@/components/odometer/OdometerBadge";
 import { ODOMETER_REQUIRED_LABEL, summariseOdometer } from "@/lib/odometer";
 import {
@@ -102,11 +105,6 @@ const STATUS_STYLES: Record<string, { label: string; className: string }> = {
   },
 };
 
-const DEVICE_STATUS_STYLES: Record<string, { dot: string; label: string }> = {
-  online: { dot: "bg-emerald-500", label: "Online" },
-  offline: { dot: "bg-rose-500", label: "Offline" },
-};
-
 export function VehicleTable({
   data,
   isLoading,
@@ -122,6 +120,7 @@ export function VehicleTable({
     React.useState<VisibilityState>({});
   const [deleteTarget, setDeleteTarget] = React.useState<Vehicle | null>(null);
   const queryClient = useQueryClient();
+  const connectivityWindows = useConnectivityWindows();
 
   const { mutate: handleDelete, isPending: isDeleting } = useMutation({
     mutationFn: (id: string | number) => deleteVehicle(id),
@@ -266,12 +265,13 @@ export function VehicleTable({
         cell: ({ row }) => {
           const deviceId = row.original.attributes.device_id;
           const device = row.original.relationships?.device;
-          const deviceStatus = (
-            device?.status ??
-            row.original.attributes.deviceStatus ??
-            ""
-          ).toLowerCase();
-          const statusConfig = DEVICE_STATUS_STYLES[deviceStatus];
+          const attrs = row.original.attributes;
+          const connectivity = pickConnectivity({
+            server: attrs.connectivity,
+            lastPacketAt: attrs.last_packet_received_at,
+            isOnline: attrs.is_online ?? device?.is_online,
+            windows: connectivityWindows,
+          });
 
           if (!deviceId) {
             return (
@@ -284,15 +284,8 @@ export function VehicleTable({
               <span className="text-xs text-slate-900 font-mono">
                 {deviceId}
               </span>
-              {statusConfig ? (
-                <div className="flex items-center gap-1">
-                  <span
-                    className={cn("h-1.5 w-1.5 rounded-full", statusConfig.dot)}
-                  />
-                  <span className="text-[10px] text-slate-500">
-                    {statusConfig.label}
-                  </span>
-                </div>
+              {connectivity ? (
+                <ConnectivityBadge connectivity={connectivity} showDetail />
               ) : (
                 <span className="text-[10px] text-slate-400 italic">
                   Unknown
@@ -355,7 +348,7 @@ export function VehicleTable({
         },
       },
     ],
-    [onAssign, onAssignCluster, onAssignTracker, onEdit, onEnterOdometer],
+    [onAssign, onAssignCluster, onAssignTracker, onEdit, onEnterOdometer, connectivityWindows],
   );
 
   const table = useReactTable({
