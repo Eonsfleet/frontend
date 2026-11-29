@@ -1,6 +1,7 @@
 import { startOfDay } from "date-fns";
 import { Navigation, Truck, Layers, Car, Bus, Bike, Van, Caravan, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isConnectivityState, type ConnectivityState } from "@/lib/connectivity";
 import { VEHICLE_STATUS, resolveStatusKey, type VehicleStatusKey } from "@/lib/vehicleStatus";
 
 export const MAP_LAYERS = {
@@ -19,8 +20,14 @@ export interface MarkerState {
   statusKey: VehicleStatusKey;
   /** Moving or alarming vehicles pulse; stationary/offline vehicles don't */
   pulse: boolean;
-  /** Offline vehicles render greyed/dimmed */
+  /** Offline / dormant / not-connected vehicles render grey */
   greyed: boolean;
+  /** Dormant and never-connected trackers are the lightest grey */
+  faded: boolean;
+  /** Silent past the grace window: keeps its motion colour, gets an amber ring */
+  signalLost: boolean;
+  /** Resolved connectivity state, when known */
+  connectivity: ConnectivityState | null;
   scale: number;
   zIndexOffset: number;
   /** Matches the sidebar search text — visually emphasized without hiding other pins */
@@ -28,16 +35,22 @@ export interface MarkerState {
 }
 
 export function getMarkerState(
-  normalized: { status?: string | null; is_online?: boolean | null; speed?: number | null } | null | undefined,
+  normalized: { status?: string | null; is_online?: boolean | null; speed?: number | null; connectivity?: ConnectivityState | string | null } | null | undefined,
   isSelected: boolean,
   hasActiveAlarm = false,
   isHighlighted = false,
 ): MarkerState {
   const statusKey = resolveStatusKey(normalized, hasActiveAlarm);
+  const connectivity = isConnectivityState(normalized?.connectivity) ? normalized.connectivity : null;
+  const signalLost = connectivity === "signal_lost";
   return {
     statusKey,
-    pulse: statusKey === "moving" || statusKey === "alarm",
-    greyed: statusKey === "offline",
+    // A silent tracker's "moving" is stale, so it does not pulse
+    pulse: (statusKey === "moving" && !signalLost) || statusKey === "alarm",
+    greyed: statusKey === "offline" && !hasActiveAlarm,
+    faded: connectivity === "dormant" || connectivity === "not_connected",
+    signalLost,
+    connectivity,
     scale: isSelected ? 1.15 : isHighlighted ? 1.1 : 1,
     zIndexOffset: isSelected ? 1000 : isHighlighted ? 500 : 0,
     highlighted: isHighlighted,
@@ -58,14 +71,23 @@ export function buildMarkerHtml(params: {
 }): string {
   const { registrationNumber, speedOrStatus, isSelected = false, heading = 0, state } = params;
   const cfg = VEHICLE_STATUS[state.statusKey];
+  // Offline pins are grey (dormant / never connected lighter); everything else keeps its status colour.
+  const pinColor = state.faded ? "#cbd5e1" : state.greyed ? "#94a3b8" : cfg.marker;
+  const ringSvg = state.signalLost
+    ? `<circle cx="14" cy="14" r="15" fill="none" stroke="#f59e0b" stroke-width="3" />`
+    : "";
+  const stateNote = state.signalLost
+    ? `<div class="text-[9px] font-bold text-amber-600 whitespace-nowrap">Signal lost</div>`
+    : "";
 
   if (registrationNumber) {
     const pinSvg = `
-      <svg width="28" height="34" viewBox="0 0 28 34" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M14 34L8 22H20L14 34Z" fill="${cfg.marker}" />
-        <circle cx="14" cy="14" r="14" fill="${cfg.marker}" />
+      <svg width="28" height="34" viewBox="-2 -2 32 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M14 34L8 22H20L14 34Z" fill="${pinColor}" />
+        <circle cx="14" cy="14" r="14" fill="${pinColor}" />
+        ${ringSvg}
         <circle cx="14" cy="14" r="8" fill="white" />
-        <circle cx="14" cy="14" r="4.5" fill="${cfg.marker}" />
+        <circle cx="14" cy="14" r="4.5" fill="${pinColor}" />
       </svg>
     `;
 
@@ -83,6 +105,7 @@ export function buildMarkerHtml(params: {
         <div class="ml-2 bg-white rounded-xl shadow-lg border ${borderClass} px-3 py-1.5 flex flex-col justify-center pointer-events-auto" style="min-width: 95px; line-height: 1.25;">
           <div class="text-[11px] font-extrabold text-slate-900 whitespace-nowrap">${registrationNumber}</div>
           <div class="text-[9px] font-bold text-slate-500 whitespace-nowrap mt-0.5 capitalize">${speedOrStatus}</div>
+          ${stateNote}
         </div>
       </div>
     `;
@@ -91,7 +114,7 @@ export function buildMarkerHtml(params: {
   // Fallback for playback marker or legacy calls without registrationNumber
   return `
     <div class="marker-container flex items-center justify-center" style="width:36px;height:36px;">
-      <div class="marker-base" style="transform: rotate(${heading || 0}deg); background:${cfg.marker}; border-color:${cfg.ring}; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; border: 2px solid white; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+      <div class="marker-base" style="transform: rotate(${heading || 0}deg); background:${pinColor}; border-color:${state.signalLost ? "#f59e0b" : cfg.ring}; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; border: 2px solid white; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 text-white">
           <path d="M12 19V5M5 12l7-7 7 7"/>
         </svg>

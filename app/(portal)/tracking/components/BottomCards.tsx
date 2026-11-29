@@ -10,6 +10,8 @@ import {
   SignalZero,
 } from "lucide-react";
 import { getDeviceById } from "@/lib/api/tracking";
+import { ConnectivityBadge } from "@/components/connectivity/ConnectivityBadge";
+import { describeConnectivity } from "@/lib/connectivity";
 import { VEHICLE_STATUS, resolveStatusKey } from "@/lib/vehicleStatus";
 import { formatVoltage, type ResolvedVehicleTelemetry } from "@/lib/resolveVehicleTelemetry";
 import { useRelativeTime } from "@/hooks/useRelativeTime";
@@ -81,6 +83,7 @@ export function BottomCards({ selectedVehicle, resolved, loc, hasActiveAlarm = f
       status: loc?.status ?? resolved.status,
       is_online: loc?.is_online ?? resolved.isDeviceOnline,
       speed: loc?.speed ?? resolved.speed,
+      connectivity: loc?.connectivity_state,
     },
     hasActiveAlarm,
   );
@@ -111,9 +114,12 @@ export function BottomCards({ selectedVehicle, resolved, loc, hasActiveAlarm = f
               </span>
             }
           />
+          {loc?.connectivity && loc.connectivity.state !== "online" && (
+            <Stat label="Connection" value={<ConnectivityBadge connectivity={loc.connectivity} />} />
+          )}
         </div>
         <Stat
-          label={statusKey === "offline" ? "Last Known Address" : "Address"}
+          label={statusKey === "offline" || loc?.connectivity?.state === "signal_lost" ? "Last Known Address" : "Address"}
           value={address}
         />
         <div className="mt-2">

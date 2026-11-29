@@ -7,6 +7,7 @@
  */
 
 import { isMovingSpeed } from "@/lib/movement";
+import { isConnectivityState, isReporting, type ConnectivityState } from "@/lib/connectivity";
 
 export type VehicleStatusKey = "moving" | "parked" | "idle" | "offline" | "alarm";
 
@@ -94,6 +95,17 @@ export interface NormalizedStatusInput {
   status?: string | null;
   is_online?: boolean | null;
   speed?: number | null;
+  /**
+   * Resolved connectivity state (lib/connectivity.ts). When present it decides
+   * online-ness: signal_lost keeps its last motion status instead of being drawn
+   * as dead; offline / dormant / not_connected render as the offline key.
+   */
+  connectivity?: ConnectivityState | string | null;
+}
+
+/** Narrowed connectivity of an input, or null when absent/unknown (legacy fallback). */
+function connectivityOf(input: NormalizedStatusInput | null | undefined): ConnectivityState | null {
+  return isConnectivityState(input?.connectivity) ? input.connectivity : null;
 }
 
 /**
@@ -112,6 +124,17 @@ export function resolveStatusKey(
   if (!input) return "offline";
 
   const status = (input.status || "").toLowerCase();
+  const conn = connectivityOf(input);
+
+  if (conn) {
+    // The resolved state is authoritative. A silent-but-recent tracker (signal_lost)
+    // is still shown with its last motion status; the amber ring comes from the
+    // connectivity state, not from the status key.
+    if (conn === "offline" || conn === "dormant" || conn === "not_connected") return "offline";
+    if (status === "in_transit" || isMovingSpeed(input.speed)) return "moving";
+    if (status === "idle") return "idle";
+    return "parked";
+  }
 
   if (!input.is_online || status === "offline") return "offline";
   if (status === "in_transit" || isMovingSpeed(input.speed)) return "moving";
@@ -132,7 +155,16 @@ export function getStatusConfig(key: VehicleStatusKey): VehicleStatusConfig {
  * so the sidebar cards, the filter tab counts, and the filtered list can never
  * disagree — they all resolve status through resolveStatusKey first.
  */
-export type StatusBucket = "moving" | "idle" | "parked" | "stopped" | "offline" | "online" | "alarm";
+export type StatusBucket =
+  | "moving"
+  | "idle"
+  | "parked"
+  | "stopped"
+  | "offline"
+  | "online"
+  | "alarm"
+  | "signal_lost"
+  | "dormant";
 
 export function matchesStatusBucket(
   bucket: StatusBucket,
@@ -140,7 +172,12 @@ export function matchesStatusBucket(
   hasActiveAlarm = false,
 ): boolean {
   const key = resolveStatusKey(input, hasActiveAlarm);
+  const conn = connectivityOf(input);
   switch (bucket) {
+    case "signal_lost":
+      return conn === "signal_lost";
+    case "dormant":
+      return conn === "dormant";
     case "moving":
       return key === "moving";
     case "idle":
@@ -149,12 +186,16 @@ export function matchesStatusBucket(
     case "stopped":
       return key === "parked";
     case "offline":
-      return key === "offline";
+      // With a resolved state, "Offline" is the genuine offline state only; dormant
+      // and not-yet-connected trackers have their own buckets and are not incidents.
+      return conn ? conn === "offline" : key === "offline";
     case "alarm":
       return key === "alarm";
     case "online":
       // "Online" = the device is reachable and not in an alarm state — i.e. any
       // live vehicle (moving / idle / parked), the complement of offline.
+      // "Online" includes delayed (still reporting), never signal lost.
+      if (conn) return isReporting(conn) && key !== "alarm";
       return key !== "offline" && key !== "alarm";
     default:
       return false;

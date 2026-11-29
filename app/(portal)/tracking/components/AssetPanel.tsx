@@ -32,6 +32,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { ConnectivityBadge } from "@/components/connectivity/ConnectivityBadge";
+import { describeConnectivity } from "@/lib/connectivity";
 import { VEHICLE_STATUS, resolveStatusKey } from "@/lib/vehicleStatus";
 import { getVehicleTypeIcon } from "../utils";
 import type { ResolvedVehicleTelemetry } from "@/lib/resolveVehicleTelemetry";
@@ -154,6 +156,7 @@ export function AssetPanel({
       status: loc?.status ?? resolved.status,
       is_online: loc?.is_online ?? resolved.isDeviceOnline,
       speed: loc?.speed ?? resolved.speed,
+      connectivity: loc?.connectivity_state,
     },
     hasActiveAlarm,
   );
@@ -273,6 +276,14 @@ export function AssetPanel({
             >
               {statusCfg.label}
             </span>
+            {loc?.connectivity && loc.connectivity.state !== "online" && (
+              <div className="mt-1.5 space-y-1">
+                <ConnectivityBadge connectivity={loc.connectivity} />
+                <p className="text-[11px] leading-snug text-slate-500">
+                  {describeConnectivity(loc.connectivity)}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -415,6 +426,7 @@ export function AssetPanel({
               device={selectedVehicle.relationships?.device}
               resolved={resolved}
               deviceInfoData={deviceInfoData}
+              connectivity={loc?.connectivity}
             />
           </TabsContent>
           <TabsContent value="packets" className="flex-1 min-h-0 m-0">

@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { ConnectivityBadge } from "@/components/connectivity/ConnectivityBadge";
+import { describeConnectivityShort, type Connectivity } from "@/lib/connectivity";
 import { VEHICLE_STATUS } from "@/lib/vehicleStatus";
 import { buildMarkerHtml, type MarkerState } from "../utils";
 import { useMapInstance } from "../MapInstanceContext";
@@ -25,6 +27,7 @@ interface VehicleMarkerProps {
   heading: number;
   speed: number | null | undefined;
   markerState: MarkerState;
+  connectivity?: Connectivity | null;
   isSelected: boolean;
   onSelect: () => void;
   registerRef: (handle: MapMarkerHandle | null) => void;
@@ -48,6 +51,7 @@ function VehicleMarkerImpl({
   heading,
   speed,
   markerState,
+  connectivity,
   isSelected,
   onSelect,
   registerRef,
@@ -98,6 +102,8 @@ function VehicleMarkerImpl({
       markerState.statusKey,
       markerState.pulse,
       markerState.greyed,
+      markerState.faded,
+      markerState.signalLost,
       markerState.scale,
       markerState.highlighted,
     ],
@@ -158,9 +164,11 @@ function VehicleMarkerImpl({
                 <div
                   className={cn(
                     "w-1.5 h-1.5 rounded-full",
-                    markerState.statusKey !== "offline"
-                      ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]"
-                      : "bg-slate-300",
+                    markerState.signalLost
+                      ? "bg-amber-500"
+                      : markerState.statusKey !== "offline"
+                        ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]"
+                        : "bg-slate-300",
                   )}
                 />
                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
@@ -181,6 +189,14 @@ function VehicleMarkerImpl({
                 </p>
               </div>
             </div>
+            {connectivity && connectivity.state !== "online" && (
+              <div className="mb-3 space-y-1">
+                <ConnectivityBadge connectivity={connectivity} />
+                <p className="text-[10px] leading-snug text-slate-500">
+                  {describeConnectivityShort(connectivity)}
+                </p>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100">
               <div className="flex flex-col">
                 <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">

@@ -33,6 +33,7 @@ export function ClusterVehicleRow({ vehicle }: { vehicle: Vehicle }) {
         status: vehicle.attributes?.status,
         is_online: vehicle.attributes?.is_online ?? false,
         speed: Number(loc?.speed ?? vehicle.attributes?.speed ?? 0) || 0,
+        connectivity: vehicle.attributes?.connectivity?.state,
     })
     const statusCfg = VEHICLE_STATUS[statusKey]
     const lastPacket = useRelativeTime(vehicle.attributes?.last_packet_received_at)

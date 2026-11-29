@@ -207,7 +207,7 @@ export default function TrackingMap({
     if (isReplayMode && currentPlayback) {
       const html = buildMarkerHtml({
         heading: currentPlayback.heading || 0,
-        state: { statusKey: "moving", pulse: true, greyed: false, scale: 1, zIndexOffset: 0, highlighted: false },
+        state: { statusKey: "moving", pulse: true, greyed: false, faded: false, signalLost: false, connectivity: null, scale: 1, zIndexOffset: 0, highlighted: false },
       });
       if (!ghostHandleRef.current) {
         ghostHandleRef.current = provider.addMarker("playback-ghost", {
@@ -334,7 +334,7 @@ export default function TrackingMap({
                 const hasAlarm = alarmState[c.id] === true;
                 const isHighlighted = searchMatchIds?.has(c.id) ?? false;
                 const markerState = getMarkerState(
-                  { status: loc.status, is_online: loc.is_online, speed: loc.speed },
+                  { status: loc.status, is_online: loc.is_online, speed: loc.speed, connectivity: loc.connectivity_state },
                   isSelected,
                   hasAlarm,
                   isHighlighted,
@@ -349,6 +349,7 @@ export default function TrackingMap({
                     heading={loc.heading ?? 0}
                     speed={loc.speed}
                     markerState={markerState}
+                    connectivity={loc.connectivity}
                     isSelected={isSelected}
                     onSelect={() => setSelectedVehicle(isSelected ? null : v)}
                     registerRef={(handle) => {
