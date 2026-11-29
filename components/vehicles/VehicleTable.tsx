@@ -211,7 +211,7 @@ export function VehicleTable({
       },
       {
         id: "odometer",
-        header: "Odometer",
+        header: "Total odometer",
         cell: ({ row }) => {
           const odo = row.original.attributes.odometer;
           if (!odo) return <span className="text-xs text-slate-400">—</span>;
@@ -240,14 +240,23 @@ export function VehicleTable({
                 {summary.lifetime ?? "—"}
               </span>
               <div className="flex items-center gap-1.5">
-                {summary.today && odo.today_km !== 0 && (
-                  <span className="text-[10px] text-slate-500">
-                    +{summary.today} today
-                  </span>
-                )}
                 <OdometerBadge odometer={odo} />
               </div>
             </div>
+          );
+        },
+      },
+      {
+        id: "distance_today",
+        header: "Distance today",
+        cell: ({ row }) => {
+          // Independent of the baseline: today's distance is known for a vehicle
+          // still waiting for its first dashboard reading. Zero is a real value.
+          const today = summariseOdometer(row.original.attributes.odometer).today;
+          return today ? (
+            <span className="text-sm text-slate-900">{today}</span>
+          ) : (
+            <span className="text-xs text-slate-400">—</span>
           );
         },
       },
