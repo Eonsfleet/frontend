@@ -1,6 +1,7 @@
 "use client";
 
 import type { VehicleMapEntry } from "@/lib/api/vehicles";
+import { CONNECTIVITY_STYLE } from "@/lib/connectivity";
 import { cn } from "@/lib/utils";
 import { VEHICLE_STATUS, matchesStatusBucket, type StatusBucket } from "@/lib/vehicleStatus";
 
@@ -11,6 +12,8 @@ export type StatusFilter =
   | "parked"
   | "online"
   | "offline"
+  | "signal_lost"
+  | "dormant"
   | "alarm";
 
 const FILTERS = [
@@ -18,7 +21,9 @@ const FILTERS = [
   { key: "moving", label: "Moving" },
   { key: "idle", label: "Idle" },
   { key: "parked", label: "Parked" },
+  { key: "signal_lost", label: "Signal lost" },
   { key: "offline", label: "Offline" },
+  { key: "dormant", label: "Dormant" },
   { key: "online", label: "Online" },
   { key: "alarm", label: "Alarm" },
 ] as const;
@@ -28,6 +33,8 @@ const ACTIVE_TEXT: Record<StatusFilter, string> = {
   idle: VEHICLE_STATUS.idle.text,
   parked: VEHICLE_STATUS.parked.text,
   offline: VEHICLE_STATUS.offline.text,
+  signal_lost: CONNECTIVITY_STYLE.signal_lost.text,
+  dormant: CONNECTIVITY_STYLE.dormant.text,
   alarm: VEHICLE_STATUS.alarm.text,
   online: "text-blue-600",
   all: "text-slate-900",
@@ -59,7 +66,7 @@ export function StatusFilters({
                 const isOnline = loc?.is_online ?? false;
                 return matchesStatusBucket(
                   s as StatusBucket,
-                  { status: loc?.status, is_online: isOnline, speed: loc?.speed },
+                  { status: loc?.status, is_online: isOnline, speed: loc?.speed, connectivity: loc?.connectivity_state },
                   alarmState[v.id] === true,
                 );
               }).length;

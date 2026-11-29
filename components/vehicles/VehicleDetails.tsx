@@ -1,6 +1,9 @@
 "use client";
 
 import React from "react";
+import { ConnectivityBadge } from "@/components/connectivity/ConnectivityBadge";
+import { useConnectivityWindows } from "@/hooks/useConnectivityWindows";
+import { CONNECTIVITY_STYLE, describeConnectivity, pickConnectivity } from "@/lib/connectivity";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Card,
@@ -152,6 +155,13 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
 
   // GPS device from relationships
   const device = vehicle.relationships?.device ?? null;
+  const connectivityWindows = useConnectivityWindows();
+  const connectivity = pickConnectivity({
+    server: vehicle.attributes?.connectivity,
+    lastPacketAt: vehicle.attributes?.last_packet_received_at,
+    isOnline: vehicle.attributes?.is_online ?? device?.is_online,
+    windows: connectivityWindows,
+  });
 
   // Location tab coordinates — support both old {attributes:{coordinates:{}}} and new flat format
   const lat = loc?.coordinates?.latitude ?? loc?.latitude ?? 0;
@@ -390,11 +400,12 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span
+                            aria-hidden
                             className={cn(
                               "h-2.5 w-2.5 rounded-full shrink-0",
-                              device.is_online
-                                ? "bg-emerald-500"
-                                : "bg-rose-400",
+                              connectivity
+                                ? CONNECTIVITY_STYLE[connectivity.state].dot
+                                : "bg-slate-300",
                             )}
                           />
                           <Cpu className="w-4 h-4 text-slate-400" />
@@ -403,21 +414,7 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          {device.is_online ? (
-                            <Badge
-                              variant="default"
-                              className="bg-emerald-50 text-emerald-700 border-emerald-100 text-[10px]"
-                            >
-                              Online
-                            </Badge>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="bg-rose-50 text-rose-600 border-rose-100 text-[10px]"
-                            >
-                              Offline
-                            </Badge>
-                          )}
+                          <ConnectivityBadge connectivity={connectivity} />
                           {device.has_fuel && (
                             <Badge
                               variant="outline"
@@ -428,6 +425,11 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
                           )}
                         </div>
                       </div>
+                      {connectivity && describeConnectivity(connectivity) && (
+                        <p className="text-xs text-slate-500">
+                          {describeConnectivity(connectivity)}
+                        </p>
+                      )}
                       {/* Device detail rows */}
                       <div className="space-y-1 pt-1">
                         {device.phone && (
@@ -471,13 +473,13 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
                             {vehicle.attributes.device_id}
                           </span>
                         </div>
-                        <Badge
-                          variant="default"
-                          className="bg-emerald-50 text-emerald-700 border-emerald-100"
-                        >
-                          Online
-                        </Badge>
+                        <ConnectivityBadge connectivity={connectivity} />
                       </div>
+                      {connectivity && (
+                        <p className="text-xs text-slate-500">
+                          {describeConnectivity(connectivity)}
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <div className="text-center py-4 border-2 border-dashed rounded-lg border-slate-100">

@@ -271,10 +271,13 @@ export default function TrackingPage() {
       } else if (newStatus === "offline") {
         return { ...prev, statuses: ["offline"] };
       } else if (newStatus === "online") {
-        // "Online" = every live vehicle (moving + idle + parked), the complement
-        // of offline. Previously this case was missing, so clicking Online left
+        // "Online" = every reporting vehicle (moving + idle + parked, delayed included). Previously this case was missing, so clicking Online left
         // the previous filter in place — the list kept showing offline assets.
         return { ...prev, statuses: ["online"] };
+      } else if (newStatus === "signal_lost") {
+        return { ...prev, statuses: ["signal_lost"] };
+      } else if (newStatus === "dormant") {
+        return { ...prev, statuses: ["dormant"] };
       } else if (newStatus === "alarm") {
         return { ...prev, statuses: ["alarm"] };
       }
@@ -293,6 +296,8 @@ export default function TrackingPage() {
       else if (s[0] === "offline") setStatusFilter("offline");
       else if (s[0] === "online") setStatusFilter("online");
       else if (s[0] === "alarm") setStatusFilter("alarm");
+      else if (s[0] === "signal_lost") setStatusFilter("signal_lost");
+      else if (s[0] === "dormant") setStatusFilter("dormant");
     } else {
       setStatusFilter("all");
     }
@@ -426,6 +431,7 @@ export default function TrackingPage() {
             status: loc?.status,
             is_online: isOnline,
             speed: loc?.speed,
+            connectivity: loc?.connectivity_state,
           };
           const hasAlarm = alarmState[v.id] === true;
           return filters.statuses.some((bucket) =>

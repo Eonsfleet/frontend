@@ -16,6 +16,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { ConnectivityBadge } from "@/components/connectivity/ConnectivityBadge";
+import { useConnectivityWindows } from "@/hooks/useConnectivityWindows";
+import { pickConnectivity } from "@/lib/connectivity";
 import { Vehicle } from "@/types";
 import { cn } from "@/lib/utils";
 import {
@@ -44,6 +47,7 @@ export interface NormalizedDevice {
   lastPacketAt: string | null;
   phone: string | null;
   isOnline: boolean;
+  connectivity: unknown;
 }
 
 interface RawDeviceFields {
@@ -56,6 +60,7 @@ interface RawDeviceFields {
   phone_number?: string | null;
   phone?: string | null;
   is_online?: boolean;
+  connectivity?: unknown;
 }
 
 interface RawDeviceRelationships {
@@ -100,6 +105,7 @@ export function normalizeDevice(raw: RawDevice): NormalizedDevice {
       raw?.phone ??
       null,
     isOnline: Boolean(attrs.is_online ?? raw?.is_online ?? false),
+    connectivity: attrs.connectivity ?? raw?.connectivity ?? null,
   };
 }
 
@@ -137,6 +143,7 @@ export function DeviceTable({
   pagination,
   onPageChange,
 }: DeviceTableProps) {
+  const connectivityWindows = useConnectivityWindows();
   const devices = React.useMemo(() => data.map(normalizeDevice), [data]);
 
   const columns: ColumnDef<NormalizedDevice>[] = React.useMemo(
@@ -194,21 +201,20 @@ export function DeviceTable({
         id: "connectivity",
         header: "Connectivity",
         cell: ({ row }) => (
-          <Badge
-            variant="outline"
-            className={cn(
-              "text-[11px] font-semibold",
-              row.original.isOnline
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : "bg-slate-100 text-slate-500 border-slate-200",
-            )}
-          >
-            {row.original.isOnline ? "Online" : "Offline"}
-          </Badge>
+          <ConnectivityBadge
+            connectivity={pickConnectivity({
+              server: row.original.connectivity,
+              // lastPacketAt may fall back to updated_at; never let it outrank the server's block
+              lastPacketAt: row.original.connectivity ? null : row.original.lastPacketAt,
+              isOnline: row.original.isOnline,
+              windows: connectivityWindows,
+            })}
+            showDetail
+          />
         ),
       },
       {
-        id: "assigned_vehicle",
+                id: "assigned_vehicle",
         header: "Assigned Vehicle",
         cell: ({ row }) => {
           const vehicle = vehicleByDevice.get(row.original.identifier);
@@ -228,7 +234,7 @@ export function DeviceTable({
         },
       },
     ],
-    [vehicleByDevice],
+    [vehicleByDevice, connectivityWindows],
   );
 
   const table = useReactTable({

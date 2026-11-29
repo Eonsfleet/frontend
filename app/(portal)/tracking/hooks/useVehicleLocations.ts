@@ -1,5 +1,5 @@
 import { isMovingSpeed } from "@/lib/movement";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { normalizeTelemetry } from "@/lib/utils";
 import { isStaleOffline } from "../utils";
@@ -7,6 +7,8 @@ import { VehicleInterpolator } from "@/lib/vehicleInterpolation";
 import { buildPacketEntry } from "@/lib/packetStream";
 import { usePacketStreamStore } from "@/store/packetStreamStore";
 import { appendTrailPoint, type TrailPoint } from "@/lib/vehicleTrail";
+import { useConnectivityWindows } from "@/hooks/useConnectivityWindows";
+import { pickConnectivity, readConnectivity, type Connectivity } from "@/lib/connectivity";
 import { getVehicleById, type VehicleMapEntry } from "@/lib/api/vehicles";
 
 /**
@@ -26,6 +28,8 @@ function flattenTelemetryEnvelope(vehicle: any): any {
     vehicle_id: vehicle.id,
   };
 }
+
+const CONNECTIVITY_TICK_MS = 30_000;
 
 /** A snapshot position of 0,0 means the field was absent, not that the vehicle is at Null Island. */
 const hasFix = (lat: unknown, lng: unknown) =>
@@ -216,13 +220,18 @@ export function useVehicleLocations({
             : v.attributes?.device_status === "active";
         const lastPacketTs = v.attributes?.last_packet_received_at ?? null;
         const lastUpdateTs = lastPacketTs;
-        const staleOffline = isStaleOffline(isOnline, lastPacketTs);
+        const serverConnectivity = readConnectivity(v.attributes?.connectivity);
+        // A signal-lost tracker is silent, not dead: it keeps its last motion status
+        // (and is drawn with an amber ring) rather than being flattened to offline.
+        const isReporting = isOnline || serverConnectivity?.state === "signal_lost";
+        const staleOffline = isStaleOffline(isReporting, lastPacketTs);
 
         if (!loc) {
           if (next[vehicleId]) {
             next[vehicleId] = {
               ...next[vehicleId],
               is_online: isOnline,
+              server_connectivity: serverConnectivity,
               status: staleOffline ? "offline" : next[vehicleId]?.status,
               lastPacket: lastPacketTs ?? next[vehicleId]?.lastPacket,
             };
@@ -242,7 +251,7 @@ export function useVehicleLocations({
         const prevUpdateMs = prevEntry?.lastUpdate ? new Date(prevEntry.lastUpdate).getTime() : 0;
         const keepIdle =
           prevEntry?.status === "idle" && !isMovingSpeed(speed) && Date.now() - prevUpdateMs < IDLE_KEEP_MS;
-        const derivedStatus = staleOffline || !isOnline
+        const derivedStatus = staleOffline || !isReporting
           ? "offline"
           : isMovingSpeed(speed)
             ? "in_transit"
@@ -268,6 +277,7 @@ export function useVehicleLocations({
           status: derivedStatus,
           statusSinceMs,
           is_online: isOnline,
+          server_connectivity: serverConnectivity,
           lastUpdate: lastUpdateTs,
           lastPacket: lastPacketTs,
           fuel: fuelPct != null ? Number(fuelPct) : (prevEntry?.fuel ?? null),
@@ -555,8 +565,48 @@ export function useVehicleLocations({
   // post-reconnect resync (previously this hook bound its own pusher listener
   // for the same purpose, which risked a duplicate refetch).
 
+  // Re-age every tracker's connectivity locally (the socket only carries packets,
+  // never "went quiet"), so markers move through Delayed -> Signal lost -> Offline
+  // between server refreshes. Entries are reused while their state is unchanged.
+  const windows = useConnectivityWindows();
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), CONNECTIVITY_TICK_MS);
+    return () => clearInterval(t);
+  }, []);
+  const derivedCache = useRef<Record<string, any>>({});
+  const locationsWithConnectivity = useMemo(() => {
+    const now = Date.now();
+    const out: Record<string, any> = {};
+    for (const [id, entry] of Object.entries(locations)) {
+      const connectivity: Connectivity | null = pickConnectivity({
+        server: entry?.server_connectivity,
+        lastPacketAt: entry?.lastPacket ?? entry?.lastUpdate,
+        isOnline: entry?.is_online,
+        windows,
+        now,
+      });
+      const cached = derivedCache.current[id];
+      if (
+        cached &&
+        cached.src === entry &&
+        cached.value.connectivity?.state === connectivity?.state &&
+        cached.value.connectivity?.silent_for === connectivity?.silent_for
+      ) {
+        out[id] = cached.value;
+        continue;
+      }
+      const value = { ...entry, connectivity, connectivity_state: connectivity?.state ?? null };
+      derivedCache.current[id] = { src: entry, value };
+      out[id] = value;
+    }
+    return out;
+    // tick forces periodic re-aging even when no location changed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locations, windows, tick]);
+
   return {
-    locations,
+    locations: locationsWithConnectivity,
     setLocations,
     interpolator,
     alarmState,

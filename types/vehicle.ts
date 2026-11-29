@@ -49,6 +49,8 @@ export interface VehicleAttributes {
     updated_at: string
     /** Online state — now a first-class field on all list responses */
     is_online?: boolean
+    /** Resolved connectivity state (absent on older backends - fall back to is_online) */
+    connectivity?: import('@/lib/connectivity').Connectivity | null
     device_online?: boolean
     /** Device connectivity status (e.g. "active", "inactive") */
     device_status?: string | null

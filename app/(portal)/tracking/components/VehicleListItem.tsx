@@ -5,6 +5,8 @@ import { memo } from "react";
 import { cn } from "@/lib/utils";
 import { formatFuelLevel } from "@/lib/fuel-format";
 import { VEHICLE_STATUS, resolveStatusKey } from "@/lib/vehicleStatus";
+import { ConnectivityBadge } from "@/components/connectivity/ConnectivityBadge";
+import { describeConnectivityShort } from "@/lib/connectivity";
 import { getVehicleTypeIcon } from "../utils";
 import { useRelativeTime } from "@/hooks/useRelativeTime";
 
@@ -24,7 +26,7 @@ function VehicleListItemImpl({
   hasActiveAlarm = false,
 }: VehicleListItemProps) {
   const statusKey = resolveStatusKey(
-    { status: loc?.status, is_online: loc?.is_online, speed: loc?.speed },
+    { status: loc?.status, is_online: loc?.is_online, speed: loc?.speed, connectivity: loc?.connectivity_state },
     hasActiveAlarm,
   );
   const statusCfg = VEHICLE_STATUS[statusKey];
@@ -71,6 +73,15 @@ function VehicleListItemImpl({
             {loc?.speed ?? 0} km/h
           </span>
         </div>
+
+        {loc?.connectivity && loc.connectivity.state !== "online" && (
+          <div className="mt-1 flex flex-col gap-0.5">
+            <ConnectivityBadge connectivity={loc.connectivity} />
+            <span className="text-[10px] text-slate-500 truncate">
+              {describeConnectivityShort(loc.connectivity)}
+            </span>
+          </div>
+        )}
 
         {fuelPct != null ? (
           <div className="flex items-center justify-between mt-1">

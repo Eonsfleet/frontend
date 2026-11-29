@@ -5,12 +5,15 @@ import { useRelativeTime } from "@/hooks/useRelativeTime";
 import { format } from "date-fns";
 import type { ResolvedVehicleTelemetry } from "@/lib/resolveVehicleTelemetry";
 import type { VehicleDevice } from "@/types";
+import { describeConnectivity, type Connectivity } from "@/lib/connectivity";
 
 interface DeviceTabProps {
   device: VehicleDevice | null | undefined;
   resolved: ResolvedVehicleTelemetry;
   /** Response from getDeviceById(id) — GET /devices/{id}, the DeviceResource shape (attributes + relationships.hardware) */
   deviceInfoData?: any;
+  /** Resolved connectivity (server block re-aged locally); falls back to is_online when absent */
+  connectivity?: Connectivity | null;
 }
 
 function yesNo(value: boolean | null | undefined): string | null {
@@ -25,7 +28,7 @@ function yesNo(value: boolean | null | undefined): string | null {
  * approximated from the device's registered phone number, since there's no
  * separate ICCID/SIM field either.
  */
-export function DeviceTab({ device, resolved, deviceInfoData }: DeviceTabProps) {
+export function DeviceTab({ device, resolved, deviceInfoData, connectivity }: DeviceTabProps) {
   const attrs = deviceInfoData?.data?.attributes ?? {};
   const hardware = deviceInfoData?.data?.relationships?.hardware;
   const lastPacketRelative = useRelativeTime(attrs.last_packet_received_at);
@@ -47,7 +50,10 @@ export function DeviceTab({ device, resolved, deviceInfoData }: DeviceTabProps) 
       <TelemetryRow label="Temperature" value={resolved.engineTemp != null ? `${resolved.engineTemp}°C` : null} />
       <TelemetryRow label="Has Fuel Sensor" value={yesNo(attrs.has_fuel)} />
       {/* The connection state is all this knows; "healthy" would claim more than that. */}
-      <TelemetryRow label="Connection" value={resolved.isDeviceOnline ? "Online" : "Offline"} />
+      <TelemetryRow
+        label="Connection"
+        value={connectivity ? `${connectivity.label} - ${describeConnectivity(connectivity)}` : resolved.isDeviceOnline ? "Online" : "Offline"}
+      />
     </div>
   );
 }

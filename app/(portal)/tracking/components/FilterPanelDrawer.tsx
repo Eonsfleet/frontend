@@ -11,6 +11,12 @@ import { cn } from "@/lib/utils";
 import type { VehicleMapEntry } from "@/lib/api/vehicles";
 import type { Cluster, Geofence } from "@/types";
 
+const STATUS_LABELS: Record<string, string> = {
+  stopped: "Stopped",
+  signal_lost: "Signal lost",
+  dormant: "Dormant",
+};
+
 export interface FilterState {
   search: string;
   /** Cluster ids to include; empty array means "All Clusters". */
@@ -86,7 +92,7 @@ export function getActiveFilterBadges(
     filters.statuses.forEach((status) => {
       badges.push({
         id: `status-${status}`,
-        label: status.charAt(0).toUpperCase() + status.slice(1),
+        label: STATUS_LABELS[status] ?? status.charAt(0).toUpperCase() + status.slice(1),
         clear: () =>
           onApplyFilters({
             ...filters,
@@ -343,7 +349,7 @@ export function FilterPanelDrawer({
                 Status
               </label>
               <div className="flex flex-wrap gap-y-3 gap-x-4 pt-1">
-                {["moving", "idle", "stopped", "offline", "online"].map((status) => {
+                {["moving", "idle", "stopped", "signal_lost", "offline", "dormant", "online"].map((status) => {
                   const isChecked = tempFilters.statuses.includes(status);
                   return (
                     <label key={status} className="flex items-center gap-2 cursor-pointer select-none">
@@ -353,7 +359,7 @@ export function FilterPanelDrawer({
                         onCheckedChange={(checked) => handleStatusToggle(status, !!checked)}
                       />
                       <span className="text-sm font-semibold text-slate-700 capitalize">
-                        {status === "stopped" ? "Stopped" : status}
+                        {STATUS_LABELS[status] ?? status}
                       </span>
                     </label>
                   );
