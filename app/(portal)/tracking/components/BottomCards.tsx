@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { getDeviceById } from "@/lib/api/tracking";
 import { ConnectivityBadge } from "@/components/connectivity/ConnectivityBadge";
-import { describeConnectivity } from "@/lib/connectivity";
 import { VEHICLE_STATUS, resolveStatusKey } from "@/lib/vehicleStatus";
 import { formatVoltage, type ResolvedVehicleTelemetry } from "@/lib/resolveVehicleTelemetry";
 import { useRelativeTime } from "@/hooks/useRelativeTime";
