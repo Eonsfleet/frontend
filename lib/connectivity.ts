@@ -338,3 +338,50 @@ export function deviceStatusBreakdown(
   ];
   return rows.filter((r) => r.key === "online" || r.key === "offline" || r.value > 0);
 }
+
+export type WindowField = "delayed_after_minutes" | "signal_lost_after_minutes" | "offline_after_minutes";
+export const WINDOW_FIELDS: WindowField[] = ["delayed_after_minutes", "signal_lost_after_minutes", "offline_after_minutes"];
+
+/**
+ * Validates the settings draft (blank = use the platform value). Returns per-field errors
+ * and, when valid, the PUT body (null for blanks). The server stays the authority.
+ */
+export function validateWindowDraft(
+  draft: Record<WindowField, string>,
+  platform: Pick<ConnectivityWindows, WindowField>,
+  bounds: Record<WindowField, { min: number; max: number }>,
+): { errors: Partial<Record<WindowField, string>>; payload?: Record<WindowField, number | null>; effective: Record<WindowField, number> } {
+  const errors: Partial<Record<WindowField, string>> = {};
+  const payload = {} as Record<WindowField, number | null>;
+  const effective = {} as Record<WindowField, number>;
+  for (const f of WINDOW_FIELDS) {
+    const raw = draft[f].trim();
+    if (raw === "") {
+      payload[f] = null;
+      effective[f] = platform[f];
+      continue;
+    }
+    const n = Number(raw);
+    const b = bounds[f];
+    if (!Number.isInteger(n)) errors[f] = "Enter a whole number of minutes.";
+    else if (n < b.min || n > b.max) errors[f] = `Use a value between ${b.min} and ${b.max} minutes.`;
+    else {
+      payload[f] = n;
+      effective[f] = n;
+      continue;
+    }
+    effective[f] = platform[f];
+  }
+  if (!Object.keys(errors).length) {
+    if (effective.delayed_after_minutes >= effective.signal_lost_after_minutes)
+      errors.signal_lost_after_minutes = "Signal lost must come after Delayed.";
+    if (effective.signal_lost_after_minutes >= effective.offline_after_minutes)
+      errors.offline_after_minutes = "Offline must come after Signal lost.";
+  }
+  return Object.keys(errors).length ? { errors, effective } : { errors, payload, effective };
+}
+
+/** "Online up to 2 min, Delayed to 10 min, Signal lost to 2 h, then Offline". */
+export function describeTimeline(w: Pick<ConnectivityWindows, WindowField>): string {
+  return `Online up to ${formatWindow(w.delayed_after_minutes)}, Delayed to ${formatWindow(w.signal_lost_after_minutes)}, Signal lost to ${formatWindow(w.offline_after_minutes)}, then Offline.`;
+}

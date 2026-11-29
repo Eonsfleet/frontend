@@ -77,3 +77,28 @@ describe('deviceStatusBreakdown', () => {
         ])
     })
 })
+
+describe('settings draft', () => {
+    const platform = { delayed_after_minutes: 2, signal_lost_after_minutes: 10, offline_after_minutes: 120 }
+    const bounds = {
+        delayed_after_minutes: { min: 1, max: 30 },
+        signal_lost_after_minutes: { min: 5, max: 360 },
+        offline_after_minutes: { min: 30, max: 1440 },
+    }
+    it('sends null for blank fields and numbers for overrides', async () => {
+        const { validateWindowDraft } = await import('@/lib/connectivity')
+        const r = validateWindowDraft({ delayed_after_minutes: '', signal_lost_after_minutes: '15', offline_after_minutes: '' }, platform, bounds)
+        expect(r.payload).toEqual({ delayed_after_minutes: null, signal_lost_after_minutes: 15, offline_after_minutes: null })
+    })
+    it('rejects out-of-bounds and mis-ordered values', async () => {
+        const { validateWindowDraft } = await import('@/lib/connectivity')
+        expect(validateWindowDraft({ delayed_after_minutes: '99', signal_lost_after_minutes: '', offline_after_minutes: '' }, platform, bounds).errors.delayed_after_minutes).toBeTruthy()
+        const order = validateWindowDraft({ delayed_after_minutes: '20', signal_lost_after_minutes: '', offline_after_minutes: '' }, platform, bounds)
+        expect(order.errors.signal_lost_after_minutes).toBeTruthy()
+        expect(order.payload).toBeUndefined()
+    })
+    it('describes the timeline in words', async () => {
+        const { describeTimeline } = await import('@/lib/connectivity')
+        expect(describeTimeline(platform)).toBe('Online up to 2 min, Delayed to 10 min, Signal lost to 2 h, then Offline.')
+    })
+})
