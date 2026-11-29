@@ -11,6 +11,7 @@ import {
 import { VehicleForm, type VehicleSubmission } from './VehicleForm'
 import { Button } from '@/components/ui/button'
 import { OdometerOutcome } from '@/components/odometer/OdometerOutcome'
+import { useOdometerLedger } from '@/hooks/useOdometerLedger'
 import { useReadingSubmit } from '@/hooks/useReadingSubmit'
 import { ReadingConfirmPrompt } from '@/components/odometer/ReadingConfirmPrompt'
 import { useDefaultDistanceUnit } from '@/hooks/useOdometerSettings'
@@ -29,6 +30,7 @@ interface VehicleModalProps {
 export function VehicleModal({ isOpen, onClose, initialData }: VehicleModalProps) {
     const queryClient = useQueryClient()
     const defaultUnit = useDefaultDistanceUnit(initialData?.attributes.odometer?.unit)
+    const { enabled: odometerLedger } = useOdometerLedger()
     const reading = useReadingSubmit()
     const { reset } = reading
     // Set once the vehicle is saved with a reading entered: the modal then drives and reports that reading.
@@ -118,6 +120,7 @@ export function VehicleModal({ isOpen, onClose, initialData }: VehicleModalProps
                             isLoading={isPending}
                             onCancel={onClose}
                             defaultDistanceUnit={defaultUnit}
+                            odometerLedger={odometerLedger}
                         />
                     )}
                 </div>

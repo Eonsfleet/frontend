@@ -15,11 +15,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Vehicle } from "@/types";
+import { useOdometerLedger } from "@/hooks/useOdometerLedger";
 import { OdometerReadingDialog } from "@/components/odometer/OdometerReadingDialog";
 import { ReadingHistory } from "@/components/odometer/ReadingHistory";
 import { OdometerCapacityDialog } from "@/components/odometer/OdometerCapacityDialog";
 import {
   formatDistance,
+  formatLifetime,
   formatToday,
   syncNotice,
   needsOdometerReading,
@@ -93,6 +95,8 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
   const [isAddScheduleOpen, setIsAddScheduleOpen] = React.useState(false);
   const [isOdometerOpen, setIsOdometerOpen] = React.useState(false);
   const [isCapacityOpen, setIsCapacityOpen] = React.useState(false);
+  // Off: only the vehicle's own total and today's distance are shown; no reading entry, history, capacity or ledger fields.
+  const { enabled: odometerLedger } = useOdometerLedger();
 
   // Fresh telemetry snapshot from GET /vehicles/{uuid}/location, polled to
   // keep the Live Telemetry tab current rather than relying on the one-time
@@ -209,12 +213,14 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
             >
               Documents
             </TabsTrigger>
-            <TabsTrigger
-              value="odometer"
-              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none px-1 h-full text-slate-600 font-medium"
-            >
-              Odometer
-            </TabsTrigger>
+            {odometerLedger && (
+              <TabsTrigger
+                value="odometer"
+                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none px-1 h-full text-slate-600 font-medium"
+              >
+                Odometer
+              </TabsTrigger>
+            )}
             <TabsTrigger
               value="fuel"
               className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none px-1 h-full text-slate-600 font-medium"
@@ -250,22 +256,28 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
                 />
                 <DetailItem
                   label="Lifetime Odometer"
-                  value={odometerHeadline(vehicle.attributes.odometer)}
+                  value={
+                    odometerLedger
+                      ? odometerHeadline(vehicle.attributes.odometer)
+                      : (formatLifetime(vehicle.attributes.odometer) ?? "N/A")
+                  }
                   action={
-                    <PermissionGate permission="vehicles:write">
-                      <button
-                        type="button"
-                        className="text-[11px] font-semibold text-blue-600 hover:underline"
-                        onClick={() => setIsOdometerOpen(true)}
-                      >
-                        {needsOdometerReading(vehicle.attributes.odometer)
-                          ? "Enter reading"
-                          : "Update reading"}
-                      </button>
-                    </PermissionGate>
+                    odometerLedger ? (
+                      <PermissionGate permission="vehicles:write">
+                        <button
+                          type="button"
+                          className="text-[11px] font-semibold text-blue-600 hover:underline"
+                          onClick={() => setIsOdometerOpen(true)}
+                        >
+                          {needsOdometerReading(vehicle.attributes.odometer)
+                            ? "Enter reading"
+                            : "Update reading"}
+                        </button>
+                      </PermissionGate>
+                    ) : undefined
                   }
                 />
-                {(vehicle.attributes.odometer?.sync?.pending ?? 0) > 0 && (
+                {odometerLedger && (vehicle.attributes.odometer?.sync?.pending ?? 0) > 0 && (
                   <DetailItem
                     label="Readings waiting"
                     value={`${vehicle.attributes.odometer?.sync?.pending} (${syncNotice(vehicle.attributes.odometer?.sync)?.label ?? "waiting"})`}
@@ -531,6 +543,8 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
                       : "N/A"
                   }
                 />
+                {odometerLedger && (
+                  <>
                 <DetailItem
                   label="Odometer Capacity"
                   value={capacityText(vehicle.attributes.odometer?.capacity)}
@@ -571,6 +585,8 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
                     ) ?? "N/A"
                   }
                 />
+                  </>
+                )}
                 <DetailItem
                   label="Fuel Conversion Factor"
                   value={
@@ -1333,9 +1349,11 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
         </TabsContent>
 
         {/* ── FUEL TAB ──────────────────────────────────────────────── */}
-        <TabsContent value="odometer" className="outline-none">
-          <ReadingHistory vehicleId={vehicle.attributes.uuid} />
-        </TabsContent>
+        {odometerLedger && (
+          <TabsContent value="odometer" className="outline-none">
+            <ReadingHistory vehicleId={vehicle.attributes.uuid} />
+          </TabsContent>
+        )}
 
         <TabsContent value="fuel" className="outline-none">
           <UpgradeGate
@@ -1685,16 +1703,20 @@ export function VehicleDetails({ vehicle }: VehicleDetailsProps) {
         </TabsContent>
 
         {/* ── DIALOGS ───────────────────────────────────────────────── */}
-        <OdometerReadingDialog
-          vehicle={vehicle}
-          open={isOdometerOpen}
-          onOpenChange={setIsOdometerOpen}
-        />
-        <OdometerCapacityDialog
-          vehicle={vehicle}
-          open={isCapacityOpen}
-          onOpenChange={setIsCapacityOpen}
-        />
+        {odometerLedger && (
+          <>
+            <OdometerReadingDialog
+              vehicle={vehicle}
+              open={isOdometerOpen}
+              onOpenChange={setIsOdometerOpen}
+            />
+            <OdometerCapacityDialog
+              vehicle={vehicle}
+              open={isCapacityOpen}
+              onOpenChange={setIsCapacityOpen}
+            />
+          </>
+        )}
 
         <AssignDriverDialog
           vehicleId={vehicle.attributes.uuid}

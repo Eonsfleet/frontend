@@ -1,6 +1,7 @@
 'use client'
 
-import { summariseOdometer } from '@/lib/odometer'
+import { formatLifetime, summariseOdometer } from '@/lib/odometer'
+import { useOdometerLedger } from '@/hooks/useOdometerLedger'
 import Link from 'next/link'
 import { Car, Radio, Route as RouteIcon, User } from 'lucide-react'
 import type { Vehicle } from '@/types/vehicle'
@@ -20,6 +21,7 @@ const STATUS_STYLE: Record<string, string> = {
 }
 
 export function PlaybackAssetCard({ vehicle, fallbackLabel, rangeLabel }: { vehicle: Vehicle | null; fallbackLabel: string; rangeLabel: string }) {
+  const { enabled: odometerLedger } = useOdometerLedger()
   if (!vehicle) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs font-bold text-slate-400">
@@ -60,7 +62,7 @@ export function PlaybackAssetCard({ vehicle, fallbackLabel, rangeLabel }: { vehi
         <div className="flex items-center gap-1.5 text-slate-600"><User className="h-3 w-3 text-slate-400" /><dt className="sr-only">Driver</dt><dd className="truncate font-bold">{driver ?? 'No driver assigned'}</dd></div>
         <div className="truncate font-semibold text-slate-500"><dt className="inline">Cluster: </dt><dd className="inline font-bold text-slate-700">{cluster ?? '—'}</dd></div>
         <div className="truncate font-semibold text-slate-500"><dt className="inline">Fuel: </dt><dd className="inline font-bold text-slate-700">{a.fuel_type || '—'}</dd></div>
-        <div className="truncate font-semibold text-slate-500"><dt className="inline">Odometer: </dt><dd className="inline font-bold text-slate-700">{odo.required ? 'Reading required' : odo.lifetime ? `${odo.lifetime}${odo.badge ? ` (${odo.badge.toLowerCase()})` : ''}` : '—'}</dd></div>
+        <div className="truncate font-semibold text-slate-500"><dt className="inline">Odometer: </dt><dd className="inline font-bold text-slate-700">{!odometerLedger ? (formatLifetime(a.odometer) ?? '—') : odo.required ? 'Reading required' : odo.lifetime ? `${odo.lifetime}${odo.badge ? ` (${odo.badge.toLowerCase()})` : ''}` : '—'}</dd></div>
       </dl>
 
       <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-[10px] font-bold text-slate-400">

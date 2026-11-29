@@ -93,9 +93,11 @@ interface VehicleFormProps {
     onCancel?: () => void
     /** The organisation's distance unit, the default for the reading's unit selector. */
     defaultDistanceUnit?: DistanceUnit
+    /** The odometer ledger is on: show the dashboard-reading section. Off (the default), no reading is asked for or sent. */
+    odometerLedger?: boolean
 }
 
-export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaultDistanceUnit }: VehicleFormProps) {
+export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaultDistanceUnit, odometerLedger = false }: VehicleFormProps) {
     const currentOdometer = initialData?.attributes.odometer ?? null
     const [readingDraft, setReadingDraft] = React.useState<ReadingDraft>(() =>
         emptyDraft(defaultDistanceUnit ?? currentOdometer?.unit ?? 'km'),
@@ -104,6 +106,10 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
 
     // A reading is sent only when the user entered one. An ordinary edit never submits an odometer value.
     const submit = (values: VehicleFormValues) => {
+        if (!odometerLedger) {
+            onSubmit({ ...values, ...estimationPayload(values), odometer_reading: null })
+            return
+        }
         const built = buildReading(readingDraft, currentOdometer?.lifetime_km ?? null)
         if (!built.ok) {
             setReadingErrors(built.errors)
@@ -388,6 +394,7 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
                                     </FormItem>
                                 )}
                             />
+                            {odometerLedger && (
                             <div className="md:col-span-2 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <p className="text-sm font-semibold text-slate-800">Odometer</p>
@@ -406,6 +413,7 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
                                     idPrefix="vf-odo"
                                 />
                             </div>
+                            )}
                             <FormField
                                 control={form.control}
                                 name="gvm"

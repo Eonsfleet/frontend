@@ -10,6 +10,7 @@ const updateVehicle = vi.fn()
 const createVehicle = vi.fn()
 const submitReadingWithEvidence = vi.fn()
 
+vi.mock('@/hooks/useOdometerLedger', () => ({ useOdometerLedger: () => ({ enabled: true, isLoading: false }) }))
 vi.mock('@/lib/api/vehicles', () => ({ updateVehicle: (...a: unknown[]) => updateVehicle(...a), createVehicle: (...a: unknown[]) => createVehicle(...a) }))
 vi.mock('@/lib/api/odometer', async importOriginal => ({
     ...(await importOriginal<typeof import('@/lib/api/odometer')>()),

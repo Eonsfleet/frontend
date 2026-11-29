@@ -1,9 +1,11 @@
 'use client'
 
+import { OdometerLedgerGate } from '@/components/odometer/OdometerLedgerGate'
 import { OdometerSettingsForm } from '@/components/odometer/OdometerSettingsForm'
 
 export default function OdometerSettingsPage() {
     return (
+        <OdometerLedgerGate>
         <div className="max-w-2xl space-y-4 p-6">
             <div>
                 <h1 className="text-xl font-bold text-slate-900">Odometer settings</h1>
@@ -11,5 +13,6 @@ export default function OdometerSettingsPage() {
             </div>
             <OdometerSettingsForm />
         </div>
+        </OdometerLedgerGate>
     )
 }

@@ -37,6 +37,7 @@ import {
 import { getVendors } from '@/lib/api/vendors'
 import { cn, extractApiError } from '@/lib/utils'
 import type { MaintenanceSchedule, ScheduleChecklist } from '@/types'
+import { useOdometerLedger } from '@/hooks/useOdometerLedger'
 import { MileageConfigDialog, MileageStateBadge, mileageIntervalText } from './MileageStatus'
 import { formatDistance, kmToUnit, mileageStateLabel, odometerHeadline } from '@/lib/odometer'
 import type { VehicleOdometer } from '@/types/odometer'
@@ -713,6 +714,7 @@ export function ScheduleDetailContent({
 }: ScheduleDetailContentProps) {
     const queryClient = useQueryClient()
     const [mileageOpen, setMileageOpen] = React.useState(false)
+    const { enabled: odometerLedger } = useOdometerLedger()
 
     const { data, isLoading, isError, refetch } = useQuery({
         queryKey: ['schedule-detail', scheduleId],
@@ -925,11 +927,12 @@ export function ScheduleDetailContent({
     const assignedBy = schedule?.relationships?.assigned_by as any
     const serviceType = schedule?.attributes?.service_type ?? ''
     const scheduleType = schedule?.attributes?.schedule_type ?? ''
-    const mileage = schedule?.attributes?.mileage ?? null
+    // Ledger off: no mileage configuration (it calls a ledger-only endpoint) and no ledger odometer block.
+    const mileage = odometerLedger ? (schedule?.attributes?.mileage ?? null) : null
     // A mileage schedule with no baseline, no target or a disputed baseline has no trustworthy odometer figures to show.
     const mileageActive = !mileage || mileage.state === 'active'
     // The vehicle relation carries the odometer block (as the resource, or directly).
-    const vehicleOdometer = (vehicle?.attributes?.odometer ?? vehicle?.odometer ?? null) as VehicleOdometer | null
+    const vehicleOdometer = (odometerLedger ? (vehicle?.attributes?.odometer ?? vehicle?.odometer ?? null) : null) as VehicleOdometer | null
     const intervalValue = schedule?.attributes?.interval_value
     const intervalUnit = schedule?.attributes?.interval_unit
     const dueDate = schedule?.attributes?.due_date

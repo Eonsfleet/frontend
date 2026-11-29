@@ -11,6 +11,7 @@ import { AssignDriverDialog } from "@/components/vehicles/AssignDriverDialog";
 import { AssignClusterDialog } from "@/components/vehicles/AssignClusterDialog";
 import { AssignTrackerDialog } from "@/components/vehicles/AssignTrackerDialog";
 import { VehicleModal } from "@/components/vehicles/VehicleModal";
+import { useOdometerLedger } from "@/hooks/useOdometerLedger";
 import { OdometerReadingDialog } from "@/components/odometer/OdometerReadingDialog";
 import { Vehicle } from "@/types";
 import {
@@ -25,6 +26,7 @@ import { ExportDialog } from "@/components/shared/ExportDialog";
 
 export default function VehiclesPage() {
   const { token } = useAuthStore();
+  const { enabled: odometerLedger } = useOdometerLedger();
   const [isPolicyOpen, setIsPolicyOpen] = React.useState(false);
   const [isImportOpen, setIsImportOpen] = React.useState(false);
   const [isExportOpen, setIsExportOpen] = React.useState(false);
@@ -129,7 +131,7 @@ export default function VehiclesPage() {
         onAssignCluster={setAssignClusterVehicle}
         onAssignTracker={setAssignTrackerVehicle}
         onEdit={handleEdit}
-        onEnterOdometer={setOdometerVehicle}
+        onEnterOdometer={odometerLedger ? setOdometerVehicle : undefined}
         pagination={data?.pagination}
         onPageChange={setPage}
       />
@@ -161,11 +163,13 @@ export default function VehiclesPage() {
         />
       )}
 
-      <OdometerReadingDialog
-        vehicle={odometerVehicle}
-        open={!!odometerVehicle}
-        onOpenChange={(o) => !o && setOdometerVehicle(null)}
-      />
+      {odometerLedger && (
+        <OdometerReadingDialog
+          vehicle={odometerVehicle}
+          open={!!odometerVehicle}
+          onOpenChange={(o) => !o && setOdometerVehicle(null)}
+        />
+      )}
 
       <VehicleModal
         isOpen={isVehicleModalOpen}

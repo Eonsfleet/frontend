@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Building2, Users, Shield, UserCircle, ArrowLeft, Gauge, Radio } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
+import { useOdometerLedger } from '@/hooks/useOdometerLedger'
 import { useSubscription } from '@/hooks/useSubscription'
 import { useAccessControl, TRIAL_EXPIRED_ALLOWED_PATHS } from '@/hooks/useAccessControl'
 import { Card, CardContent } from '@/components/ui/card'
@@ -26,6 +27,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
     const pathname = usePathname()
     const router = useRouter()
     const { user } = useAuthStore()
+    const { enabled: odometerLedger } = useOdometerLedger()
 
     const { hasCapability } = useSubscription()
     const { isOwner, isExpiredTrial, isOwnerRestricted } = useAccessControl()
@@ -63,6 +65,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
         { name: 'Role Configurations', href: '/settings/roles', icon: Shield, show: isAdmin, capability: 'custom_roles' as Capability, ownerAllowed: false },
     ].filter(item => {
         if (!item.show) return false
+        if (item.href === '/settings/odometer' && !odometerLedger) return false
         if (isOwner && !item.ownerAllowed) return false
         if (isExpiredTrial) return item.href === '/profile'
         return true

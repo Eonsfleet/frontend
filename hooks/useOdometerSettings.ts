@@ -1,16 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { getOdometerSettings } from '@/lib/api/odometer'
+import { useOdometerLedger } from '@/hooks/useOdometerLedger'
 import type { DistanceUnit } from '@/types/odometer'
 
 /**
  * The organisation's odometer settings. Only users with the configure permission can read them
  * (the contract has no lighter endpoint), so a 403 is expected and simply means "use km / defaults".
+ * Never requested while the odometer ledger is off.
  */
 export function useOdometerSettings(enabled = true) {
+    const { enabled: ledger } = useOdometerLedger()
     return useQuery({
         queryKey: ['odometer-settings'],
         queryFn: getOdometerSettings,
-        enabled,
+        enabled: enabled && ledger,
         retry: false,
         staleTime: 5 * 60 * 1000,
     })

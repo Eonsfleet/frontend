@@ -9,6 +9,7 @@ import { PlaybackAssetCard } from '@/app/(portal)/tracking/playback/components/P
 import { buildVehicleSnapshot } from '@/lib/resolveVehicleTelemetry'
 import { DetailsTab } from '@/app/(portal)/tracking/components/tabs/DetailsTab'
 import type { Vehicle } from '@/types'
+vi.mock('@/hooks/useOdometerLedger', () => ({ useOdometerLedger: () => ({ enabled: true, isLoading: false }) }))
 
 const NULL_ODO = { at_join_km: null, lifetime_km: null, today_km: null, source: null, status: 'uninitialised', unit: 'km', display: { lifetime: null, today: null } }
 

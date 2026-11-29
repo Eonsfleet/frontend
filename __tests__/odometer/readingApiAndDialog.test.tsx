@@ -7,6 +7,7 @@ vi.setConfig({ testTimeout: 30000 })
 
 const post = vi.fn()
 const get = vi.fn()
+vi.mock('@/hooks/useOdometerLedger', () => ({ useOdometerLedger: () => ({ enabled: true, isLoading: false }) }))
 vi.mock('@/lib/api/client', () => ({ default: { post: (...a: unknown[]) => post(...a), get: (...a: unknown[]) => get(...a), put: vi.fn(), patch: vi.fn() } }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 

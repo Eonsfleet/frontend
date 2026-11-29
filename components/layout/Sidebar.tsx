@@ -43,6 +43,7 @@ import {
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/store/authStore";
+import { useOdometerLedger } from "@/hooks/useOdometerLedger";
 import { logoutUser } from "@/lib/api/auth";
 import * as notificationsApi from "@/lib/api/notifications";
 import { toast } from "sonner";
@@ -58,6 +59,8 @@ type NavItem = {
   permission: string | null;
   module: Capability | null;
   trialAllowed: boolean;
+  /** Only shown when the odometer ledger is on. */
+  ledger?: boolean;
 };
 
 type NavGroup = {
@@ -121,6 +124,7 @@ const NAV_GROUPS: NavGroup[] = [
         permission: "vehicles:write",
         module: "vehicles",
         trialAllowed: false,
+        ledger: true,
       },
       {
         href: "/drivers",
@@ -262,6 +266,7 @@ export default function Sidebar() {
   const { isSidebarCollapsed, toggleSidebar } = useUIStore();
   const queryClient = useQueryClient();
   const { user, clearAuth } = useAuthStore();
+  const { enabled: odometerLedger } = useOdometerLedger();
 
   // Reuses the exact same query key/fn as NotificationBell so this is a cache hit,
   // not a second network request — drives the "Alerts" nav item's unread badge.
@@ -338,7 +343,8 @@ export default function Sidebar() {
           <div className={cn("space-y-5", isSidebarCollapsed && "space-y-4")}>
             {NAV_GROUPS.map((group) => {
               const visibleItems = group.items.filter(
-                ({ permission, trialAllowed }) => {
+                ({ permission, trialAllowed, ledger }) => {
+                  if (ledger && !odometerLedger) return false;
                   if (permission && !can(permission)) return false;
                   if (isExpiredTrial && !trialAllowed) return false;
                   return true;

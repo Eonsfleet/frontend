@@ -6,7 +6,8 @@ import { Truck, Gauge, Droplet, Calendar, Hash, Palette, Wrench } from 'lucide-r
 import { format } from 'date-fns'
 import type { VehicleOdometer } from '@/types/odometer'
 import { OdometerValue } from '@/components/odometer/OdometerBadge'
-import { summariseOdometer } from '@/lib/odometer'
+import { formatLifetime, summariseOdometer } from '@/lib/odometer'
+import { useOdometerLedger } from '@/hooks/useOdometerLedger'
 
 interface TripVehicleInfoProps {
     vehicle?: {
@@ -47,6 +48,7 @@ interface TripVehicleInfoProps {
 }
 
 export function TripVehicleInfo({ vehicle }: TripVehicleInfoProps) {
+    const { enabled: odometerLedger } = useOdometerLedger()
     if (!vehicle || !vehicle.attributes) {
         return (
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center">
@@ -126,7 +128,12 @@ export function TripVehicleInfo({ vehicle }: TripVehicleInfoProps) {
                         <Gauge className="h-4 w-4" />
                         <span className="text-xs font-semibold uppercase tracking-wider">Odometer</span>
                     </div>
-                    <OdometerValue odometer={vehicle.attributes.odometer} />
+                    {odometerLedger ? (
+                        <OdometerValue odometer={vehicle.attributes.odometer} />
+                    ) : (
+                        // Ledger off: the vehicle's own total, never an "Odometer reading required" prompt.
+                        <p className="text-sm font-medium text-slate-900">{formatLifetime(vehicle.attributes.odometer) ?? 'N/A'}</p>
+                    )}
                 </div>
 
                 {/* Color */}

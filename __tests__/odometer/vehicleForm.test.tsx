@@ -24,7 +24,7 @@ const openTechnical = (user: ReturnType<typeof userEvent.setup>) => user.click(s
 describe('vehicle form odometer field', () => {
     it('is "Current dashboard reading" with a unit selector and an effective time, and the old label is gone', async () => {
         const user = userEvent.setup()
-        render(<VehicleForm initialData={vehicle()} onSubmit={vi.fn()} defaultDistanceUnit="mi" />)
+        render(<VehicleForm odometerLedger initialData={vehicle()} onSubmit={vi.fn()} defaultDistanceUnit="mi" />)
         await openTechnical(user)
         expect(screen.getByLabelText('Current dashboard reading')).toHaveValue(null)
         expect(screen.getByRole('combobox', { name: 'Unit' })).toHaveTextContent('miles')
@@ -35,7 +35,7 @@ describe('vehicle form odometer field', () => {
     it('does not prefill from the legacy figure and submits no reading on an ordinary edit', async () => {
         const user = userEvent.setup()
         const onSubmit = vi.fn()
-        render(<VehicleForm initialData={vehicle({ at_join_km: 777, lifetime_km: 84000, today_km: 0, source: 'tracker_aligned', status: 'verified' })} onSubmit={onSubmit} />)
+        render(<VehicleForm odometerLedger initialData={vehicle({ at_join_km: 777, lifetime_km: 84000, today_km: 0, source: 'tracker_aligned', status: 'verified' })} onSubmit={onSubmit} />)
         await openTechnical(user)
         expect(screen.getByLabelText('Current dashboard reading')).toHaveValue(null)
 
@@ -49,7 +49,7 @@ describe('vehicle form odometer field', () => {
     it('hands on a reading only when the user typed one', async () => {
         const user = userEvent.setup()
         const onSubmit = vi.fn()
-        render(<VehicleForm initialData={vehicle()} onSubmit={onSubmit} defaultDistanceUnit="mi" />)
+        render(<VehicleForm odometerLedger initialData={vehicle()} onSubmit={onSubmit} defaultDistanceUnit="mi" />)
         await openTechnical(user)
         await user.type(screen.getByLabelText('Current dashboard reading'), '52340')
         await user.click(screen.getByRole('button', { name: 'Update Vehicle' }))
@@ -62,7 +62,7 @@ describe('vehicle form odometer field', () => {
     it('blocks a lower reading without a reason', async () => {
         const user = userEvent.setup()
         const onSubmit = vi.fn()
-        render(<VehicleForm initialData={vehicle({ lifetime_km: 84000, today_km: null, source: 'installer_supplied', status: 'verified' })} onSubmit={onSubmit} />)
+        render(<VehicleForm odometerLedger initialData={vehicle({ lifetime_km: 84000, today_km: null, source: 'installer_supplied', status: 'verified' })} onSubmit={onSubmit} />)
         await openTechnical(user)
         await user.type(screen.getByLabelText('Current dashboard reading'), '80000')
         await user.click(screen.getByRole('button', { name: 'Update Vehicle' }))
@@ -72,7 +72,7 @@ describe('vehicle form odometer field', () => {
 
     it('shows "Odometer reading required" for an uninitialised vehicle', async () => {
         const user = userEvent.setup()
-        render(<VehicleForm initialData={vehicle({ lifetime_km: null, today_km: null, source: null, status: 'uninitialised' })} onSubmit={vi.fn()} />)
+        render(<VehicleForm odometerLedger initialData={vehicle({ lifetime_km: null, today_km: null, source: null, status: 'uninitialised' })} onSubmit={vi.fn()} />)
         await openTechnical(user)
         expect(screen.getByText('Odometer reading required')).toBeInTheDocument()
     })

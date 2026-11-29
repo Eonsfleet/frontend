@@ -219,3 +219,16 @@ export const saveMileageConfig = async (scheduleId: string | number, payload: Mi
     })
     return res.data.data
 }
+
+/**
+ * Whether the organisation's odometer ledger is on. While it is off the ledger routes do not exist (404), so
+ * the portal hides every ledger screen. Any failure (404, 403, network) is "off".
+ */
+export const getOdometerCapability = async (): Promise<boolean> => {
+    try {
+        const res = await apiClient.get<{ data?: { odometer_ledger?: unknown } }>('/odometer-capability')
+        return res.data?.data?.odometer_ledger === true
+    } catch {
+        return false
+    }
+}

@@ -3,10 +3,12 @@
 import Link from 'next/link'
 import { RoleGate } from '@/components/shared/RoleGate'
 import { Button } from '@/components/ui/button'
+import { OdometerLedgerGate } from '@/components/odometer/OdometerLedgerGate'
 import { ReviewList } from '@/components/odometer/reviews/ReviewList'
 
 export default function OdometerReviewsPage() {
     return (
+        <OdometerLedgerGate>
         <RoleGate
             allowedRoles={['administrator', 'fleet_manager', 'owner']}
             fallbackMessage="Odometer reviews are restricted to Fleet Managers and Administrators."
@@ -24,5 +26,6 @@ export default function OdometerReviewsPage() {
                 <ReviewList />
             </div>
         </RoleGate>
+        </OdometerLedgerGate>
     )
 }

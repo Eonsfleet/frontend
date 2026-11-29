@@ -23,7 +23,8 @@ import { ConnectivityBadge } from "@/components/connectivity/ConnectivityBadge";
 import { useConnectivityWindows } from "@/hooks/useConnectivityWindows";
 import { pickConnectivity } from "@/lib/connectivity";
 import { OdometerBadge } from "@/components/odometer/OdometerBadge";
-import { ODOMETER_REQUIRED_LABEL, summariseOdometer } from "@/lib/odometer";
+import { ODOMETER_REQUIRED_LABEL, formatLifetime, summariseOdometer } from "@/lib/odometer";
+import { useOdometerLedger } from "@/hooks/useOdometerLedger";
 import {
   MoreHorizontal,
   Eye,
@@ -121,6 +122,7 @@ export function VehicleTable({
   const [deleteTarget, setDeleteTarget] = React.useState<Vehicle | null>(null);
   const queryClient = useQueryClient();
   const connectivityWindows = useConnectivityWindows();
+  const { enabled: odometerLedger } = useOdometerLedger();
 
   const { mutate: handleDelete, isPending: isDeleting } = useMutation({
     mutationFn: (id: string | number) => deleteVehicle(id),
@@ -214,6 +216,14 @@ export function VehicleTable({
         cell: ({ row }) => {
           const odo = row.original.attributes.odometer;
           if (!odo) return <span className="text-xs text-slate-400">—</span>;
+          // Ledger off: the vehicle's own total only, no reading prompts or ledger qualifiers.
+          if (!odometerLedger) {
+            return (
+              <span className="text-sm text-slate-900 font-medium">
+                {formatLifetime(odo) ?? "—"}
+              </span>
+            );
+          }
           const summary = summariseOdometer(odo);
           if (summary.required) {
             return (
@@ -353,7 +363,7 @@ export function VehicleTable({
         },
       },
     ],
-    [onAssign, onAssignCluster, onAssignTracker, onEdit, onEnterOdometer, connectivityWindows],
+    [onAssign, onAssignCluster, onAssignTracker, onEdit, onEnterOdometer, connectivityWindows, odometerLedger],
   );
 
   const table = useReactTable({

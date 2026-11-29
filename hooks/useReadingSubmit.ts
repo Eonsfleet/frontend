@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { useOdometerLedger } from '@/hooks/useOdometerLedger'
 import { apiErrorCode, submitReadingWithEvidence, type ReadingAttempt } from '@/lib/api/odometer'
 import { extractApiError } from '@/lib/utils'
 import type { PendingReading } from '@/lib/odometerDraft'
@@ -18,6 +19,8 @@ export const PROMPT_CODES: Record<string, ReadingPrompt> = {
  * (resend with confirm_zero). The caller shows `prompt` and calls `confirm()` or `dismiss()`.
  */
 export function useReadingSubmit() {
+    // No request is made while the odometer ledger is off.
+    const { enabled: ledger } = useOdometerLedger()
     const [isPending, setPending] = useState(false)
     const [result, setResult] = useState<SubmitReadingResult | null>(null)
     const [error, setError] = useState<{ message: string; code: string | null } | null>(null)
@@ -26,7 +29,7 @@ export function useReadingSubmit() {
 
     const send = useCallback(async (flags: { confirm_large_jump?: boolean; confirm_zero?: boolean }) => {
         const c = current.current
-        if (!c) return null
+        if (!c || !ledger) return null
         setPending(true)
         setError(null)
         setPrompt(null)
@@ -44,7 +47,7 @@ export function useReadingSubmit() {
         } finally {
             setPending(false)
         }
-    }, [])
+    }, [ledger])
 
     const run = useCallback(
         (uuid: string, reading: PendingReading) => {
