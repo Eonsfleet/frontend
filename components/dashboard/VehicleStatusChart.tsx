@@ -1,7 +1,7 @@
 'use client'
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts'
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts'
 
 interface VehicleStatus {
     name: string
@@ -30,15 +30,17 @@ export function VehicleStatusChart({
                 <CardDescription>{description}</CardDescription>
             </CardHeader>
             <CardContent className="flex-1 min-h-0 flex flex-col">
-                <div className="flex-1 min-h-0 w-full mt-4">
+                {/* Donut area: radii are percentages so the ring scales to whatever height
+                    the card leaves it, and the total is an HTML overlay centred on the same box. */}
+                <div className="relative flex-1 min-h-[140px] w-full mt-2">
                     <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
+                        <PieChart margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
                             <Pie
                                 data={data}
                                 cx="50%"
                                 cy="50%"
-                                innerRadius={65}
-                                outerRadius={85}
+                                innerRadius="72%"
+                                outerRadius="92%"
                                 paddingAngle={2}
                                 dataKey="value"
                                 strokeWidth={0}
@@ -51,26 +53,24 @@ export function VehicleStatusChart({
                                 formatter={(value: any) => [`${value || 0} Vehicles`, 'Status']}
                                 contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                             />
-                            <Legend
-                                verticalAlign="bottom"
-                                height={36}
-                                iconType="circle"
-                                wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }}
-                                formatter={(name: string, entry: any) => (
-                                    <span className="text-slate-600">
-                                        {name} <span className="font-semibold text-slate-900">({entry?.payload?.value ?? 0})</span>
-                                    </span>
-                                )}
-                            />
-                            <text x="50%" y="45%" textAnchor="middle" dominantBaseline="middle" className="text-3xl font-bold fill-slate-900">
-                                {String(total)}
-                            </text>
-                            <text x="50%" y="55%" textAnchor="middle" dominantBaseline="middle" className="text-xs font-medium fill-slate-500">
-                                Total
-                            </text>
                         </PieChart>
                     </ResponsiveContainer>
+                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-3xl font-bold leading-none text-slate-900 tabular-nums">{total}</span>
+                        <span className="mt-1 text-xs font-medium text-slate-500">Total</span>
+                    </div>
                 </div>
+                {/* The summary row already lists every segment, so the legend only shows without it. */}
+                {!showSummary && (
+                    <div className="shrink-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-3 text-xs">
+                        {data.map((item) => (
+                            <span key={item.name} className="flex items-center gap-1.5 text-slate-600">
+                                <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                                {item.name} <span className="font-semibold text-slate-900">({item.value ?? 0})</span>
+                            </span>
+                        ))}
+                    </div>
+                )}
                 {showSummary && (
                     <div className="shrink-0 grid grid-cols-2 gap-2 pt-3 mt-1 border-t border-slate-100">
                         {data.map((item) => {
