@@ -3,10 +3,14 @@
 import React, { ReactNode, useState } from 'react'
 import { AlertTriangle, Calendar, ChevronLeft, ChevronRight, Download, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { useQuery } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useVehiclesDropdown } from '@/hooks/useVehiclesDropdown'
+import { getReportCatalog } from '@/lib/api/reports'
+import { BreakdownSelect } from '@/components/reports/BreakdownSelect'
+import { breakdownParam, errorMessage, supportsAccumulated, type Breakdown } from '@/lib/reports/breakdown'
 import { exportTelemetryReport, type LitresSource, type ReportFilters, type ReportMeta } from '@/lib/api/telemetryReports'
 import { dash, formatDate, formatNumber } from './format'
 import { useReportFilters } from './useReportFilters'
@@ -31,16 +35,20 @@ export function ReportToolbar({ reportType, children, showVehicle = true, export
     const { filters, set, value } = useReportFilters()
     const { data: vehicles } = useVehiclesDropdown(showVehicle)
     const [exporting, setExporting] = useState(false)
+    const [breakdown, setBreakdown] = useState<Breakdown>('individual')
+    // Same query key as the reports hub and overview: one shared fetch.
+    const catalog = useQuery({ queryKey: ['report-catalog'], queryFn: getReportCatalog, staleTime: 5 * 60_000, retry: 1, enabled: Boolean(reportType) })
+    const breakdowns = catalog.data?.find(r => r.type === reportType)?.breakdowns
     const custom = Boolean(value('start_date'))
 
     const runExport = async (format: 'csv' | 'excel' | 'pdf') => {
         if (!reportType) return
         setExporting(true)
         try {
-            await exportTelemetryReport(reportType, format, { ...filters, ...exportExtra })
+            await exportTelemetryReport(reportType, format, { ...filters, ...exportExtra, ...(supportsAccumulated(breakdowns) ? breakdownParam(breakdown) : {}) })
             toast.success('Export downloaded')
-        } catch {
-            toast.error('Export failed')
+        } catch (err) {
+            toast.error(await errorMessage(err, 'Export failed'))
         } finally {
             setExporting(false)
         }
@@ -94,6 +102,7 @@ export function ReportToolbar({ reportType, children, showVehicle = true, export
                 </select>
             )}
             {children}
+            {reportType && <BreakdownSelect breakdowns={breakdowns} value={breakdown} onChange={setBreakdown} compact id={`breakdown-${reportType}`} />}
             {reportType && (
                 <div className="ml-auto flex items-center gap-1">
                     {exporting ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : <Download className="h-3.5 w-3.5 text-slate-400" />}

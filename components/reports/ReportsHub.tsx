@@ -116,11 +116,12 @@ export function ReportsHub() {
         initial={initial ?? linked}
         canScopeVehicles={!!openType && vehicleTypes.has(openType)}
         sixtyDays={!!openType && catalogByType.get(openType)?.window === "60d"}
+        breakdowns={openType ? catalogByType.get(openType)?.breakdowns : undefined}
         onClose={() => go({ report: null })}
         onRan={lists.markRecent}
       />
 
-      <ScheduleDialog draft={draft} onClose={() => setDraft(null)} vehicleTypes={vehicleTypes} />
+      <ScheduleDialog draft={draft} onClose={() => setDraft(null)} vehicleTypes={vehicleTypes} catalogByType={catalogByType} />
     </div>
   );
 }

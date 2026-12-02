@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import * as reportsApi from "@/lib/api/reports";
 import { DAYS_OF_WEEK, SCHEDULE_PERIODS, getReportLabel } from "@/lib/reports/registry";
+import { breakdownLabel } from "@/lib/reports/breakdown";
 import type { ScheduleDraft } from "./ScheduleDialog";
 import { EmptyState, GhostButton, PrimaryButton, StatusBadge } from "./ui";
 
@@ -136,7 +137,7 @@ export function SchedulesTab({ onEdit }: { onEdit: (draft: ScheduleDraft) => voi
               </div>
               <dl className="mt-3 grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
                 <div><dt className="text-slate-400 font-semibold">Repeats</dt><dd className="text-slate-800 font-bold mt-0.5">{cadence(s)}</dd></div>
-                <div><dt className="text-slate-400 font-semibold">Covers</dt><dd className="text-slate-800 font-bold mt-0.5">Last {SCHEDULE_PERIODS.find((p) => p.value === s.filter)?.label ?? s.filter ?? "30 days"} · {s.format?.toUpperCase()}</dd></div>
+                <div><dt className="text-slate-400 font-semibold">Covers</dt><dd className="text-slate-800 font-bold mt-0.5">Last {SCHEDULE_PERIODS.find((p) => p.value === s.filter)?.label ?? s.filter ?? "30 days"} · {s.format?.toUpperCase()}{breakdownLabel(s.breakdown) ? ` · ${breakdownLabel(s.breakdown)}` : ""}</dd></div>
                 <div><dt className="text-slate-400 font-semibold">Last delivered</dt><dd className="text-slate-800 font-bold mt-0.5">{s.last_delivered_at ? new Date(s.last_delivered_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "Not yet"}</dd></div>
                 <div><dt className="text-slate-400 font-semibold">Sent to</dt><dd className="text-slate-800 font-bold mt-0.5 flex items-center gap-1.5 min-w-0"><Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden /><span className="truncate">{(s.recipients ?? []).join(", ") || "—"}</span></dd></div>
               </dl>

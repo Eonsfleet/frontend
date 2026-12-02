@@ -22,6 +22,8 @@ export interface ReportFilters {
     categories?: string[]
     severities?: string[]
     kinds?: string[]
+    /** Export only: accumulated is one row per vehicle. */
+    breakdown?: 'individual' | 'accumulated'
     page?: number
     per_page?: number
 }
@@ -279,7 +281,7 @@ export const exportTelemetryReport = async (reportType: string, format: 'csv' | 
     const url = URL.createObjectURL(res.data)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${reportType}-${f.filter ?? f.start_date ?? 'report'}.${ext}`
+    a.download = `${reportType}-${f.filter ?? f.start_date ?? 'report'}${f.breakdown === 'accumulated' ? '-accumulated' : ''}.${ext}`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
