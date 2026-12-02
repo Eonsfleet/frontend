@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import * as reportsApi from "@/lib/api/reports";
 import { DAYS_OF_WEEK, SCHEDULE_PERIODS, VISIBLE_REPORTS, VISIBLE_REPORT_GROUPS, getReportLabel } from "@/lib/reports/registry";
 import type { ReportSettings } from "./ExportDialog";
+import { breakdownParam, errorMessage, supportsAccumulated, type Breakdown } from "@/lib/reports/breakdown";
+import { BreakdownSelect } from "./BreakdownSelect";
 import { VehiclePicker } from "./VehiclePicker";
 import { Chip, GhostButton, PrimaryButton, fieldClass } from "./ui";
 
@@ -29,17 +31,17 @@ const nearestPeriod = (filter?: string) => {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function ScheduleDialog({ draft, onClose, vehicleTypes }: { draft: ScheduleDraft | null; onClose: () => void; vehicleTypes?: Set<string> }) {
+export function ScheduleDialog({ draft, onClose, vehicleTypes, catalogByType }: { draft: ScheduleDraft | null; onClose: () => void; vehicleTypes?: Set<string>; catalogByType?: Map<string, reportsApi.CatalogReport> }) {
   return (
     <Dialog open={!!draft} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg max-h-[92dvh] overflow-y-auto">
-        {draft && <ScheduleForm draft={draft} onClose={onClose} vehicleTypes={vehicleTypes} />}
+        {draft && <ScheduleForm draft={draft} onClose={onClose} vehicleTypes={vehicleTypes} catalogByType={catalogByType} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ScheduleForm({ draft, onClose, vehicleTypes }: { draft: ScheduleDraft; onClose: () => void; vehicleTypes?: Set<string> }) {
+function ScheduleForm({ draft, onClose, vehicleTypes, catalogByType }: { draft: ScheduleDraft; onClose: () => void; vehicleTypes?: Set<string>; catalogByType?: Map<string, reportsApi.CatalogReport> }) {
   const queryClient = useQueryClient();
   const existing = draft.existing;
   const fixedType = existing?.report_type ?? draft.reportType;
@@ -58,6 +60,7 @@ function ScheduleForm({ draft, onClose, vehicleTypes }: { draft: ScheduleDraft; 
   });
   const [vehicleIds, setVehicleIds] = useState<number[]>(() =>
     existing?.vehicle_ids ?? draft.settings?.vehicle_ids ?? []);
+  const [breakdown, setBreakdown] = useState<Breakdown>(existing?.breakdown === "accumulated" ? "accumulated" : "individual");
   const [deliveryTime, setDeliveryTime] = useState(existing?.delivery_time ?? "07:00");
   const [recipients, setRecipients] = useState<string[]>(existing?.recipients ?? []);
   const [typed, setTyped] = useState("");
@@ -76,6 +79,8 @@ function ScheduleForm({ draft, onClose, vehicleTypes }: { draft: ScheduleDraft; 
   };
 
   const canScopeVehicles = !!vehicleTypes?.has(reportType);
+  const breakdowns = catalogByType?.get(reportType)?.breakdowns;
+  const canBreakDown = supportsAccumulated(breakdowns);
 
   const save = useMutation({
     mutationFn: (payload: Parameters<typeof reportsApi.createScheduledReport>[0]) =>
@@ -85,7 +90,7 @@ function ScheduleForm({ draft, onClose, vehicleTypes }: { draft: ScheduleDraft; 
       toast.success(existing ? "Schedule updated" : "Schedule created");
       onClose();
     },
-    onError: () => setError("The schedule could not be saved. Check the details and try again."),
+    onError: async (err) => setError(await errorMessage(err, "The schedule could not be saved. Check the details and try again.")),
   });
 
   const submit = (e: React.FormEvent) => {
@@ -104,6 +109,8 @@ function ScheduleForm({ draft, onClose, vehicleTypes }: { draft: ScheduleDraft; 
       recipients: list,
       delivery_time: deliveryTime,
       ...(canScopeVehicles ? { vehicle_ids: scope === "ids" ? vehicleIds : null } : {}),
+      // Switching an edited schedule back to individual must be saved, so it is sent whenever the report can be accumulated.
+      ...(canBreakDown ? (existing ? { breakdown } : breakdownParam(breakdown)) : {}),
       frequency,
       ...(frequency === "weekly" ? { day_of_week: dayOfWeek } : {}),
       ...(frequency === "monthly" ? { day_of_month: dayOfMonth } : {}),
@@ -115,7 +122,7 @@ function ScheduleForm({ draft, onClose, vehicleTypes }: { draft: ScheduleDraft; 
   const dropped = !existing && (settings?.start_date || (settings?.vehicle_ids?.length && !canScopeVehicles));
   const summary =
     `${getReportLabel(reportType)}${canScopeVehicles && scope === "ids" && vehicleIds.length ? ` for ${vehicleIds.length} ${vehicleIds.length === 1 ? "vehicle" : "vehicles"}` : ""}, covering the last ${SCHEDULE_PERIODS.find((p) => p.value === filter)?.label ?? filter}, ` +
-    `emailed as ${format.toUpperCase()} ` +
+    `${canBreakDown && breakdown === "accumulated" ? "accumulated per vehicle, " : ""}emailed as ${format.toUpperCase()} ` +
     (frequency === "daily" ? "every day" : frequency === "weekly" ? `every ${DAYS_OF_WEEK.find((d) => d.value === dayOfWeek)?.label}` : `on day ${dayOfMonth} of each month`) + ` at ${deliveryTime}.`;
 
   return (
@@ -170,6 +177,8 @@ function ScheduleForm({ draft, onClose, vehicleTypes }: { draft: ScheduleDraft; 
               {scope === "ids" && <div className="mt-2"><VehiclePicker ids={vehicleIds} onChange={setVehicleIds} id="sch-vehicles" /></div>}
             </div>
           )}
+
+          <BreakdownSelect breakdowns={breakdowns} value={breakdown} onChange={setBreakdown} id="sch-breakdown" />
 
           <div className="grid grid-cols-2 gap-3">
             <div>

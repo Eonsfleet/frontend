@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import * as reportsApi from "@/lib/api/reports";
 import { getReportLabel, periodsFor } from "@/lib/reports/registry";
 import { saveBlob } from "@/lib/reports/download";
+import { breakdownParam, supportsAccumulated, breakdownSuffix, errorMessage, type Breakdown } from "@/lib/reports/breakdown";
+import { BreakdownSelect } from "./BreakdownSelect";
 import { VehiclePicker } from "./VehiclePicker";
 import { Chip, GhostButton, PrimaryButton, fieldClass } from "./ui";
 
@@ -37,21 +39,23 @@ interface Props {
   canScopeVehicles: boolean;
   /** Reports whose catalog entry reads only the last 60 days of telemetry. */
   sixtyDays: boolean;
+  /** The catalog entry's breakdowns; missing means individual only. */
+  breakdowns?: string[];
   onClose: () => void;
   onRan: (type: string) => void;
 }
 
-export function ExportDialog({ type, initial, canScopeVehicles, sixtyDays, onClose, onRan }: Props) {
+export function ExportDialog({ type, initial, canScopeVehicles, sixtyDays, breakdowns, onClose, onRan }: Props) {
   return (
     <Dialog open={!!type} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg max-h-[92dvh] overflow-y-auto">
-        {type && <ExportForm key={type} type={type} initial={initial} canScopeVehicles={canScopeVehicles} sixtyDays={sixtyDays} onClose={onClose} onRan={onRan} />}
+        {type && <ExportForm key={type} type={type} initial={initial} canScopeVehicles={canScopeVehicles} sixtyDays={sixtyDays} breakdowns={breakdowns} onClose={onClose} onRan={onRan} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ExportForm({ type, initial, canScopeVehicles, sixtyDays, onClose, onRan }: Omit<Props, "type"> & { type: string }) {
+function ExportForm({ type, initial, canScopeVehicles, sixtyDays, breakdowns, onClose, onRan }: Omit<Props, "type"> & { type: string }) {
   const periods = periodsFor(type);
   const [period, setPeriod] = useState(
     initial?.start_date ? CUSTOM : periods.some((p) => p.value === initial?.filter) ? (initial?.filter as string) : "30d",
@@ -61,6 +65,7 @@ function ExportForm({ type, initial, canScopeVehicles, sixtyDays, onClose, onRan
   const [format, setFormat] = useState<ExportFormat>(initial?.format ?? "excel");
   const [scope, setScope] = useState<"all" | "ids">(initial?.vehicle_ids?.length && canScopeVehicles ? "ids" : "all");
   const [vehicleIds, setVehicleIds] = useState<number[]>(initial?.vehicle_ids ?? []);
+  const [breakdown, setBreakdown] = useState<Breakdown>("individual");
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const custom = period === CUSTOM;
@@ -81,13 +86,14 @@ function ExportForm({ type, initial, canScopeVehicles, sixtyDays, onClose, onRan
         start_date: custom ? start : undefined,
         end_date: custom ? end || start : undefined,
         vehicle_ids: canScopeVehicles && scope === "ids" ? vehicleIds : undefined,
+        ...(supportsAccumulated(breakdowns) ? breakdownParam(breakdown) : {}),
       });
-      saveBlob(blob, `${type}-${custom ? start : period}.${format === "excel" ? "xlsx" : format}`);
+      saveBlob(blob, `${type}-${custom ? start : period}${supportsAccumulated(breakdowns) ? breakdownSuffix(breakdown) : ""}.${format === "excel" ? "xlsx" : format}`);
       toast.success("Report downloaded");
       onRan(type);
       onClose();
-    } catch {
-      setError("The export failed. Check the dates and try again.");
+    } catch (err) {
+      setError(await errorMessage(err, "The export failed. Check the dates and try again."));
     } finally {
       setExporting(false);
     }
@@ -126,6 +132,8 @@ function ExportForm({ type, initial, canScopeVehicles, sixtyDays, onClose, onRan
             {scope === "ids" && <div className="mt-2"><VehiclePicker ids={vehicleIds} onChange={setVehicleIds} id="export-vehicles" /></div>}
           </div>
         )}
+
+        <BreakdownSelect breakdowns={breakdowns} value={breakdown} onChange={setBreakdown} id="export-breakdown" />
 
         <div>
           <p className="text-xs font-bold text-slate-600 mb-1.5">Format</p>

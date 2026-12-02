@@ -69,6 +69,8 @@ export interface ScheduledReport {
     day_of_month?: number
     recipients?: string[]
     vehicle_ids?: number[] | null
+    /** Old schedules return individual. */
+    breakdown?: 'individual' | 'accumulated'
     /** HH:MM in the app timezone. */
     delivery_time?: string
     is_active: boolean
@@ -99,6 +101,7 @@ export const createScheduledReport = async (data: {
     day_of_month?: number
     recipients: string[]
     vehicle_ids?: number[] | null
+    breakdown?: 'individual' | 'accumulated'
     delivery_time?: string
     is_active?: boolean
 }) => {
@@ -134,6 +137,7 @@ export const exportReport = async (params: {
     start_date?: string
     end_date?: string
     vehicle_ids?: number[]
+    breakdown?: 'individual' | 'accumulated'
     limit?: number
 }) => {
     const res = await apiClient.get('/analytics/reports/export', {
@@ -176,6 +180,8 @@ export interface CatalogReport {
     columns: string[]
     /** '60d' for the reporting store, 'long_term' for fuel estimates and purchases. */
     window: string
+    /** Missing on older backends: treat as individual only. */
+    breakdowns?: string[]
     allowed: boolean
 }
 
