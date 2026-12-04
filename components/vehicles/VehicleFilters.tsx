@@ -46,7 +46,14 @@ export function VehicleFiltersComponent({ filters, onFiltersChange }: VehicleFil
     }, [filters])
 
     const handleApply = () => {
-        onFiltersChange(localFilters)
+        // The API matches make case-sensitively, so normalise before sending.
+        const normalised = { ...localFilters }
+        if (normalised.make) {
+            const make = normalised.make.trim().toLowerCase()
+            if (make) normalised.make = make
+            else delete normalised.make
+        }
+        onFiltersChange(normalised)
         setIsOpen(false)
     }
 
