@@ -79,10 +79,19 @@ export default function DashboardPage() {
     enabled: !!token,
   });
 
-  const { data: vehicleStatusData } = useQuery({
+  const {
+    data: vehicleStatusData,
+    isLoading: isVehicleStatusLoading,
+    isError: isVehicleStatusError,
+    refetch: refetchVehicleStatus,
+  } = useQuery({
     queryKey: ["dashboard-vehicle-status"],
     queryFn: () => dashboardApi.getVehicleStatus(),
     enabled: !!token,
+    retry: 3,
+    retryDelay: (n) => Math.min(1000 * 2 ** n, 8000),
+    staleTime: STALE_TIME_REALTIME,
+    refetchInterval: REFETCH_INTERVAL_MAP,
   });
 
   const { data: activityLogsData } = useQuery({
@@ -102,10 +111,17 @@ export default function DashboardPage() {
   // Shared with /analytics and /analytics/gps via the same query key — device
   // connectivity counts come straight from the backend's own tally instead of
   // being derived from a (page-capped) vehicle list.
-  const { data: deviceStatus } = useQuery({
+  const {
+    data: deviceStatus,
+    isLoading: isDeviceStatusLoading,
+    isError: isDeviceStatusError,
+    refetch: refetchDeviceStatus,
+  } = useQuery({
     queryKey: ["gps-device-status"],
     queryFn: () => analyticsApi.getDeviceStatusSummary(),
     enabled: !!token,
+    retry: 3,
+    retryDelay: (n) => Math.min(1000 * 2 ** n, 8000),
     staleTime: STALE_TIME_REALTIME,
     refetchInterval: REFETCH_INTERVAL_MAP,
   });
@@ -235,7 +251,9 @@ export default function DashboardPage() {
     () => clusterStats.map((c) => ({ name: c.name, total: c.total, online: c.online, offline: c.offline })),
     [clusterStats],
   );
-  const isClusterCountPending = isClusterStatsLoading;
+  // Also pending until auth has hydrated (the query is disabled without a token),
+  // so the empty state never flashes before the request has even started.
+  const isClusterCountPending = !token || isClusterStatsLoading;
 
   // Normalize Alerts Data
   const normalizedAlerts: AlertItem[] = useMemo(() => {
@@ -406,7 +424,12 @@ export default function DashboardPage() {
       {/* Row 2: operational status overview — vehicle status + cluster distribution */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:h-105">
         <div className="h-105 lg:h-full">
-          <VehicleStatusChart data={dynamicStatusData} />
+          <VehicleStatusChart
+            data={dynamicStatusData}
+            isLoading={isVehicleStatusLoading}
+            isError={isVehicleStatusError && !vehicleStatusData}
+            onRetry={() => refetchVehicleStatus()}
+          />
         </div>
         <div className="lg:col-span-2 h-105 lg:h-full">
           <ClusterDistributionChart data={clusterDistribution} height={280} isCountPending={isClusterCountPending} />
@@ -429,6 +452,9 @@ export default function DashboardPage() {
             title="Device Status"
             description="GPS tracker heartbeat monitoring"
             showSummary
+            isLoading={isDeviceStatusLoading}
+            isError={isDeviceStatusError && !deviceStatus}
+            onRetry={() => refetchDeviceStatus()}
           />
         </div>
       </div>

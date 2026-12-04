@@ -12,7 +12,6 @@ import {
     LabelList
 } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
 
 export interface ClusterDistribution {
     name: string
@@ -111,7 +110,7 @@ export function ClusterDistributionChart({
                 <div>
                     <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight">{title}</CardTitle>
                     <CardDescription className="text-[10px] mt-0.5">
-                        {isCountPending ? "Loading counts…" : description}
+                        {description}
                     </CardDescription>
                 </div>
                 {!isCountPending && mostOffline && mostOffline.offline > 0 && (
@@ -124,12 +123,21 @@ export function ClusterDistributionChart({
                 )}
             </CardHeader>
             <CardContent className="flex-1 min-h-0">
-                {sorted.length === 0 ? (
+                {isCountPending ? (
+                    <div
+                        className="h-full min-h-32 flex flex-col items-center justify-center gap-3 text-slate-400"
+                        role="status"
+                        aria-label="Loading cluster data"
+                    >
+                        <div className="h-8 w-8 rounded-full border-[3px] border-slate-200 border-t-blue-500 animate-spin" />
+                        <span className="text-xs">Loading clusters…</span>
+                    </div>
+                ) : sorted.length === 0 ? (
                     <div className="h-32 flex items-center justify-center text-slate-400 text-sm">
                         No cluster data available
                     </div>
                 ) : (
-                    <div className={cn("h-full overflow-x-auto overflow-y-hidden", isCountPending && "animate-pulse")}>
+                    <div className="h-full overflow-x-auto overflow-y-hidden">
                         <div style={{ minWidth: '100%', width: Math.max(sorted.length * 90, 100), height }}>
                             <ResponsiveContainer>
                                 <BarChart data={sorted} margin={{ top: 24, right: 10, left: 0, bottom: 0 }} barCategoryGap={6} barGap={0}>

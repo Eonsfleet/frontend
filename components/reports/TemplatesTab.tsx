@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Check, ChevronsUpDown, Columns3, Loader2, Pencil, Play, Plus, Trash2, X } from "lucide-react";
@@ -102,6 +102,38 @@ export function TemplatesTab({ onRunQueued }: { onRunQueued: () => void }) {
 
 // ── Builder ────────────────────────────────────────────────────────────────────
 
+/**
+ * Unsaved "new template" form, kept in sessionStorage so closing the modal by
+ * mistake (outside click, Esc, X, Cancel) doesn't lose the work. Cleared on a
+ * successful save or when the user discards it. Edits to existing templates
+ * aren't drafted: they always reopen from the saved template.
+ */
+interface TemplateDraft {
+  name: string;
+  type: string;
+  columns: string[];
+  period: reportsApi.TemplateSettings["period"];
+  fileFormat: "csv" | "xlsx";
+  vehicleScope: "all" | "ids";
+  vehicleIds: number[];
+}
+const DRAFT_KEY = "report-template-draft";
+function loadDraft(): TemplateDraft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as TemplateDraft) : null;
+  } catch {
+    return null;
+  }
+}
+function saveDraft(draft: TemplateDraft) {
+  try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* storage unavailable */ }
+}
+function clearDraft() {
+  try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* storage unavailable */ }
+}
+const isEmptyDraft = (d: TemplateDraft) => !d.name.trim() && d.columns.length === 0 && d.vehicleIds.length === 0;
+
 function TemplateBuilder({ editing, onClose }: { editing: reportsApi.ReportTemplate | "new" | null; onClose: () => void }) {
   return (
     <Dialog open={!!editing} onOpenChange={(o) => !o && onClose()}>
@@ -114,15 +146,32 @@ function TemplateBuilder({ editing, onClose }: { editing: reportsApi.ReportTempl
 
 function TemplateForm({ existing, onClose }: { existing: reportsApi.ReportTemplate | null; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [name, setName] = useState(existing?.name ?? "");
-  const [type, setType] = useState(existing?.report_type ?? "trip");
-  const [columns, setColumns] = useState<string[]>(existing?.columns ?? []);
+  // Only a brand-new template restores a draft.
+  const [draft] = useState<TemplateDraft | null>(() => (existing ? null : loadDraft()));
+  const [restored, setRestored] = useState(!!draft && !isEmptyDraft(draft));
+  const [name, setName] = useState(draft?.name ?? existing?.name ?? "");
+  const [type, setType] = useState(draft?.type ?? existing?.report_type ?? "trip");
+  const [columns, setColumns] = useState<string[]>(draft?.columns ?? existing?.columns ?? []);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [period, setPeriod] = useState<reportsApi.TemplateSettings["period"]>(existing?.settings?.period ?? "7d");
-  const [fileFormat, setFileFormat] = useState<"csv" | "xlsx">(existing?.settings?.format ?? "csv");
-  const [vehicleScope, setVehicleScope] = useState<"all" | "ids">(existing?.settings?.vehicle_ids?.length ? "ids" : "all");
-  const [vehicleIds, setVehicleIds] = useState<number[]>(existing?.settings?.vehicle_ids ?? []);
+  const [period, setPeriod] = useState<reportsApi.TemplateSettings["period"]>(draft?.period ?? existing?.settings?.period ?? "7d");
+  const [fileFormat, setFileFormat] = useState<"csv" | "xlsx">(draft?.fileFormat ?? existing?.settings?.format ?? "csv");
+  const [vehicleScope, setVehicleScope] = useState<"all" | "ids">(draft?.vehicleScope ?? (existing?.settings?.vehicle_ids?.length ? "ids" : "all"));
+  const [vehicleIds, setVehicleIds] = useState<number[]>(draft?.vehicleIds ?? existing?.settings?.vehicle_ids ?? []);
+
+  // Keep the draft in step with the form while creating a new template.
+  useEffect(() => {
+    if (existing) return;
+    const current: TemplateDraft = { name, type, columns, period, fileFormat, vehicleScope, vehicleIds };
+    if (isEmptyDraft(current)) clearDraft();
+    else saveDraft(current);
+  }, [existing, name, type, columns, period, fileFormat, vehicleScope, vehicleIds]);
+
+  const discardDraft = () => {
+    clearDraft();
+    setName(""); setType("trip"); setColumns([]); setPeriod("7d"); setFileFormat("csv");
+    setVehicleScope("all"); setVehicleIds([]); setError(null); setRestored(false);
+  };
 
   const types =useQuery({ queryKey: ["report-types"], queryFn: reportsApi.getReportTypes });
   const fields = useQuery({ queryKey: ["report-fields", type], queryFn: () => reportsApi.getReportFields(type) });
@@ -148,7 +197,7 @@ function TemplateForm({ existing, onClose }: { existing: reportsApi.ReportTempla
     mutationFn: () => existing
       ? reportsApi.updateReportTemplate(existing.id, { name: name.trim(), report_type: type, columns, settings })
       : reportsApi.createReportTemplate({ name: name.trim(), report_type: type, columns, settings }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["report-templates"] }); toast.success(existing ? "Template updated" : "Template saved"); onClose(); },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["report-templates"] }); if (!existing) clearDraft(); toast.success(existing ? "Template updated" : "Template saved"); onClose(); },
     onError: (e: { response?: { data?: { errors?: Record<string, string[]>; message?: string } } }) => {
       const errors = e.response?.data?.errors;
       setError(errors ? Object.values(errors).flat()[0] : e.response?.data?.message ?? "The template could not be saved.");
@@ -169,6 +218,12 @@ function TemplateForm({ existing, onClose }: { existing: reportsApi.ReportTempla
           <DialogTitle>{existing ? "Edit template" : "New template"}</DialogTitle>
           <DialogDescription>Choose the columns your file should have, and put them in the order you want to read them.</DialogDescription>
         </DialogHeader>
+        {restored && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-700">
+            <span>We restored the template you were working on.</span>
+            <button type="button" onClick={discardDraft} className="font-semibold hover:underline">Start over</button>
+          </div>
+        )}
         <form onSubmit={submit} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -285,7 +340,12 @@ function TemplateForm({ existing, onClose }: { existing: reportsApi.ReportTempla
           </fieldset>
 
           {error && <p role="alert" className="text-xs font-semibold text-rose-600">{error}</p>}
-          <div className="flex justify-end gap-2">
+          <div className="flex items-center justify-end gap-2">
+            {!existing && (name.trim() || columns.length > 0) && (
+              <button type="button" onClick={discardDraft} className="mr-auto text-xs font-semibold text-slate-500 hover:text-rose-600 hover:underline">
+                Discard draft
+              </button>
+            )}
             <GhostButton type="button" onClick={onClose}>Cancel</GhostButton>
             <PrimaryButton type="submit" disabled={save.isPending}>{save.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{existing ? "Save changes" : "Save template"}</PrimaryButton>
           </div>

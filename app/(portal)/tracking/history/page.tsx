@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -13,11 +13,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn, extractApiError } from '@/lib/utils'
 import * as vehicleApi from '@/lib/api/vehicles'
+import { useRouteHistoryStore, type RouteHistoryPreset } from '@/store/routeHistoryStore'
 import { getVehicleRouteHistory, ROUTE_HISTORY_MAX_WINDOW_DAYS, type RouteHistorySegment } from '@/lib/api/tracking'
 import { formatDuration, PlaceText } from '../components/RouteHistoryPanel'
 import { HistoryMap, SEGMENT_COLORS } from './components/HistoryMap'
 
-type Preset = 'today' | 'yesterday' | '7d' | '30d' | 'custom'
+type Preset = RouteHistoryPreset
 const PRESETS: { key: Exclude<Preset, 'custom'>; label: string }[] = [
   { key: 'today', label: 'Today' },
   { key: 'yesterday', label: 'Yesterday' },
@@ -35,17 +36,27 @@ function resolve(preset: Preset, custom: DateRange | undefined, now = new Date()
 }
 
 function exportSegments(segments: RouteHistorySegment[], plate: string) {
-  const rows = ['journey_start,journey_end,timestamp,latitude,longitude,speed_kmh']
-  segments.forEach((s) => s.path.forEach((p) => rows.push([s.started_at, s.ended_at, p.timestamp, p.latitude, p.longitude, p.speed ?? ''].join(','))))
-  if (rows.length === 1) return toast.info('No path data to export.')
-  const url = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `route-history-${plate}-${format(new Date(), 'yyyy-MM-dd')}.csv`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  const toastId = toast.loading('Preparing CSV export…')
+  try {
+    const rows = ['journey_start,journey_end,timestamp,latitude,longitude,speed_kmh']
+    segments.forEach((s) => s.path.forEach((p) => rows.push([s.started_at, s.ended_at, p.timestamp, p.latitude, p.longitude, p.speed ?? ''].join(','))))
+    if (rows.length === 1) {
+      toast.info('No path data to export.', { id: toastId })
+      return
+    }
+    const filename = `route-history-${plate}-${format(new Date(), 'yyyy-MM-dd')}.csv`
+    const url = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    toast.success(`Exported ${segments.length} ${segments.length === 1 ? 'journey' : 'journeys'} to ${filename}`, { id: toastId })
+  } catch (err) {
+    toast.error(extractApiError(err, 'Could not export the CSV. Please try again.'), { id: toastId })
+  }
 }
 
 function Kpi({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
@@ -149,11 +160,21 @@ const Chip = ({ children }: { children: React.ReactNode }) => <span className="r
 export default function RouteHistoryPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const [vehicleId, setVehicleId] = useState<string | null>(searchParams.get('vehicleId'))
-  const [preset, setPreset] = useState<Preset>('today')
-  const [custom, setCustom] = useState<DateRange | undefined>()
+  const urlVehicleId = searchParams.get('vehicleId')
+  const { vehicleId, preset, custom, selectedId, set: patchSearch } = useRouteHistoryStore()
+  const setVehicleId = (v: string | null) => patchSearch({ vehicleId: v })
+  const setPreset = (p: Preset) => patchSearch({ preset: p })
+  const setCustom = (c: DateRange | undefined) => patchSearch({ custom: c })
+  const setSelectedId = (id: string | null | ((cur: string | null) => string | null)) =>
+    patchSearch({ selectedId: typeof id === 'function' ? id(useRouteHistoryStore.getState().selectedId) : id })
+  // A vehicle passed in the URL (e.g. from the live-tracking panel) starts a fresh search for it;
+  // without one, the previous search is restored.
+  useEffect(() => {
+    if (urlVehicleId && urlVehicleId !== useRouteHistoryStore.getState().vehicleId) {
+      patchSearch({ vehicleId: urlVehicleId, selectedId: null })
+    }
+  }, [urlVehicleId, patchSearch])
   const [calendarOpen, setCalendarOpen] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mapStyle, setMapStyle] = useState<'standard' | 'satellite'>('standard')
 
   const { data: vehiclesData } = useQuery({ queryKey: ['history-vehicles'], queryFn: () => vehicleApi.getVehicles({ per_page: 200 }) })
@@ -170,7 +191,7 @@ export default function RouteHistoryPage() {
     queryKey: ['route-history-page', apiVehicleId, range?.start.toISOString(), range?.end.toISOString()],
     queryFn: () => getVehicleRouteHistory(apiVehicleId!, range!.start.toISOString(), range!.end.toISOString()),
     enabled: !!apiVehicleId && !!range && !tooWide,
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
   })
 
   const segments = useMemo(() => [...(data?.data ?? [])].sort((a, b) => a.started_at.localeCompare(b.started_at)), [data])

@@ -354,7 +354,7 @@ function CredentialsCard() {
             <GenerateApiKeyDialog open={isGenerateOpen} onOpenChange={setIsGenerateOpen} />
 
             <Dialog open={rotatedKey !== null} onOpenChange={(open) => !open && setRotatedKey(null)}>
-                <DialogContent className="shadow-none sm:max-w-[450px]">
+                <DialogContent className="min-w-0 overflow-hidden shadow-none sm:max-w-[450px]">
                     <DialogHeader>
                         <DialogTitle>Key rotated</DialogTitle>
                         <DialogDescription>
@@ -634,6 +634,7 @@ function WebhookSecretCard({
                 toast.error('Secret was rotated but not returned — contact support before your endpoint fails.')
             }
             queryClient.invalidateQueries({ queryKey: ['webhooks'] })
+            queryClient.invalidateQueries({ queryKey: ['webhooks-stats'] })
         },
         onError: () => toast.error('Failed to regenerate secret'),
     })
@@ -694,6 +695,7 @@ function WebhooksTable({
         mutationFn: api.deleteWebhook,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['webhooks'] })
+            queryClient.invalidateQueries({ queryKey: ['webhooks-stats'] })
             toast.success('Webhook deleted')
         },
         onError: () => toast.error('Failed to delete webhook'),
@@ -709,6 +711,7 @@ function WebhooksTable({
         mutationFn: ({ id, status }: { id: number; status: 'active' | 'inactive' }) => api.updateWebhook(id, { status }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['webhooks'] })
+            queryClient.invalidateQueries({ queryKey: ['webhooks-stats'] })
             toast.success('Webhook status updated')
         },
         onError: () => toast.error('Failed to update webhook status'),
@@ -1048,9 +1051,14 @@ function WebhooksTabContent({
                         <DialogTitle>Webhook secret</DialogTitle>
                         <DialogDescription>Save this now — it won&apos;t be shown again.</DialogDescription>
                     </DialogHeader>
-                    <div className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
-                        <code className="flex-1 truncate font-mono text-sm text-emerald-400">{newSecret}</code>
-                        <button onClick={() => { navigator.clipboard.writeText(newSecret ?? ''); toast.info('Copied'); }} className="text-slate-400 hover:text-white">
+                    <div className="flex min-w-0 items-start gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
+                        <code className="min-w-0 flex-1 break-all font-mono text-sm leading-relaxed text-emerald-400 select-all">{newSecret}</code>
+                        <button
+                            type="button"
+                            aria-label="Copy secret"
+                            onClick={() => { navigator.clipboard.writeText(newSecret ?? ''); toast.info('Copied'); }}
+                            className="shrink-0 pt-0.5 text-slate-400 hover:text-white"
+                        >
                             <Copy className="h-4 w-4" />
                         </button>
                     </div>

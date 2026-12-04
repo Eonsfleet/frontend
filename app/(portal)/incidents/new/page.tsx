@@ -156,8 +156,8 @@ export default function NewIncidentPage() {
             date: form.date,
             time: form.time,
             priority: form.priority,
-            description: form.description,
-            victim_name: form.victim_name || undefined,
+            description: form.description.trim(),
+            victim_name: form.victim_name.trim(),
             street: form.street || undefined,
             city: form.city || undefined,
             state: form.state || undefined,
@@ -196,7 +196,7 @@ export default function NewIncidentPage() {
     const setWitness = (i: number, key: keyof Witness, value: string) =>
         setWitnesses(w => w.map((x, idx) => idx === i ? { ...x, [key]: value } : x))
 
-    const canSubmit = form.type && form.date && form.time && form.description && form.priority
+    const canSubmit = form.type && form.date && form.time && form.description.trim() && form.priority && form.victim_name.trim()
     const vehicles = vehiclesData?.data ?? []
 
     return (
@@ -261,8 +261,8 @@ export default function NewIncidentPage() {
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-medium text-slate-700">Victim Name</label>
-                            <Input placeholder="If applicable" value={form.victim_name} onChange={e => set('victim_name', e.target.value)} className="bg-white" />
+                            <label className="text-sm font-medium text-slate-700">Victim Name <span className="text-rose-500">*</span></label>
+                            <Input placeholder="Full name of the person affected" required aria-required="true" value={form.victim_name} onChange={e => set('victim_name', e.target.value)} className="bg-white" />
                         </div>
                     </div>
 
@@ -270,6 +270,8 @@ export default function NewIncidentPage() {
                         <label className="text-sm font-medium text-slate-700">Description <span className="text-rose-500">*</span></label>
                         <Textarea
                             placeholder="Describe what happened in detail..."
+                            required
+                            aria-required="true"
                             value={form.description}
                             onChange={e => set('description', e.target.value)}
                             className="bg-white min-h-[120px]"
