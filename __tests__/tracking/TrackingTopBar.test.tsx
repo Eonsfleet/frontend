@@ -13,6 +13,7 @@ const baseProps = {
   setShowTraffic: vi.fn(),
   showGeofences: false,
   setShowGeofences: vi.fn(),
+  geofenceCount: 2,
 }
 
 describe('TrackingTopBar', () => {
@@ -38,10 +39,24 @@ describe('TrackingTopBar', () => {
     expect(screen.getByLabelText('Search location')).toBeInTheDocument()
   })
 
-  it('calls setShowGeofences when the layers toggle is clicked', () => {
+  it('calls setShowGeofences when the geofence toggle is clicked', () => {
     render(<TrackingTopBar {...baseProps} />)
-    fireEvent.click(screen.getByLabelText('Toggle layers'))
+    fireEvent.click(screen.getByLabelText('Toggle geofence layer'))
     expect(baseProps.setShowGeofences).toHaveBeenCalledWith(true)
+  })
+
+  it('keeps the geofence layer off when there are no geofences', () => {
+    const setShowGeofences = vi.fn()
+    render(<TrackingTopBar {...baseProps} setShowGeofences={setShowGeofences} geofenceCount={0} />)
+    fireEvent.click(screen.getByLabelText('Toggle geofence layer'))
+    expect(setShowGeofences).not.toHaveBeenCalled()
+  })
+
+  it('keeps the geofence layer off while geofences are still loading', () => {
+    const setShowGeofences = vi.fn()
+    render(<TrackingTopBar {...baseProps} setShowGeofences={setShowGeofences} isGeofencesLoading />)
+    fireEvent.click(screen.getByLabelText('Toggle geofence layer'))
+    expect(setShowGeofences).not.toHaveBeenCalled()
   })
 
   it('does not render view-mode, cluster-filter, refresh, or fullscreen controls (moved elsewhere)', () => {
