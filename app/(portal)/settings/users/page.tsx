@@ -32,6 +32,7 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { toast } from 'sonner'
+import { format, formatDistanceToNow, isValid, parseISO } from 'date-fns'
 import { RoleSlug } from '@/types'
 
 const inviteSchema = z.object({
@@ -271,7 +272,20 @@ export default function UserManagementPage() {
                                                 </span>
                                             </td>
                                             <td className="px-6 py-4 text-slate-500 text-[13px]">
-                                                {u.attributes.last_login || 'Never logged in'}
+                                                {(() => {
+                                                    const raw = u.attributes.last_login
+                                                    if (!raw) return 'Never logged in'
+                                                    const d = parseISO(raw)
+                                                    if (!isValid(d)) return raw
+                                                    return (
+                                                        <span title={format(d, 'PPpp')}>
+                                                            {format(d, 'MMM d, yyyy · h:mm a')}
+                                                            <span className="block text-[11px] text-slate-400">
+                                                                {formatDistanceToNow(d, { addSuffix: true })}
+                                                            </span>
+                                                        </span>
+                                                    )
+                                                })()}
                                             </td>
                                             <td className="px-6 py-4 text-right">
                                                 {u.attributes.status === 'pending_activation' && !u.attributes.last_login && (

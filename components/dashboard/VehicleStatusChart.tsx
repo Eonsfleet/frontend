@@ -13,14 +13,50 @@ export function VehicleStatusChart({
     data,
     title = "Vehicle Status",
     description = "Real-time fleet availability overview",
-    showSummary = false
+    showSummary = false,
+    isLoading = false,
+    isError = false,
+    onRetry
 }: {
     data: VehicleStatus[],
     title?: string,
     description?: string,
     /** Render an always-visible Total/segment count + percentage row below the chart, independent of hover or legend. */
     showSummary?: boolean
+    /** True until the first response arrives — shows a placeholder instead of an empty "0 Total" ring. */
+    isLoading?: boolean
+    /** True when the request failed and there is no data to show. */
+    isError?: boolean
+    onRetry?: () => void
 }) {
+    if (isLoading || isError) {
+        return (
+            <Card className="col-span-1 border-slate-200 shadow-sm flex flex-col h-full">
+                <CardHeader className="pb-2 shrink-0">
+                    <CardTitle className="text-base font-semibold text-slate-900">{title}</CardTitle>
+                    <CardDescription>{description}</CardDescription>
+                </CardHeader>
+                <CardContent className="flex-1 min-h-0 flex flex-col items-center justify-center gap-3">
+                    {isLoading ? (
+                        <div className="flex flex-col items-center justify-center gap-3 text-slate-400" role="status" aria-label="Loading">
+                            <div className="h-8 w-8 rounded-full border-[3px] border-slate-200 border-t-blue-500 animate-spin" />
+                            <span className="text-xs">Loading…</span>
+                        </div>
+                    ) : (
+                        <>
+                            <p className="text-sm text-slate-500">Couldn&apos;t load this right now.</p>
+                            {onRetry && (
+                                <button onClick={onRetry} className="text-sm font-medium text-blue-600 hover:underline">
+                                    Retry
+                                </button>
+                            )}
+                        </>
+                    )}
+                </CardContent>
+            </Card>
+        )
+    }
+
     const total = data.reduce((sum, item) => sum + (Number(item.value) || 0), 0)
 
     return (

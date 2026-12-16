@@ -397,7 +397,14 @@ export default function NewTripPage() {
                                                 <SelectValue placeholder={isLoadingVehicles ? "Loading..." : "Assign an active vehicle"} />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {vehiclesData?.data.map(v => (
+                                                {!isLoadingVehicles && !vehiclesData?.data?.length && (
+                                                    <div className="flex flex-col items-center gap-1.5 px-4 py-6 text-center">
+                                                        <Truck className="h-6 w-6 text-slate-300" />
+                                                        <p className="text-sm font-semibold text-slate-600">No active vehicles available</p>
+                                                        <p className="text-xs text-slate-400">Add a vehicle or activate an existing one to assign it to a trip.</p>
+                                                    </div>
+                                                )}
+                                                {vehiclesData?.data?.map(v => (
                                                     <SelectItem key={v.id} value={v.id.toString()}>
                                                         <div className="flex items-center gap-2">
                                                             <Truck className="h-4 w-4 text-slate-400" />
@@ -419,7 +426,14 @@ export default function NewTripPage() {
                                                 <SelectValue placeholder={isLoadingDrivers ? "Loading..." : "Assign a driver"} />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {driversData?.data.map(d => (
+                                                {!isLoadingDrivers && !driversData?.data?.length && (
+                                                    <div className="flex flex-col items-center gap-1.5 px-4 py-6 text-center">
+                                                        <User className="h-6 w-6 text-slate-300" />
+                                                        <p className="text-sm font-semibold text-slate-600">No drivers available</p>
+                                                        <p className="text-xs text-slate-400">Add a driver to assign them to a trip.</p>
+                                                    </div>
+                                                )}
+                                                {driversData?.data?.map(d => (
                                                     <SelectItem key={d.id} value={d.id.toString()}>
                                                         <div className="flex items-center gap-2">
                                                             <User className="h-4 w-4 text-slate-400" />

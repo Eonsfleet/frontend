@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { LocationAutocomplete } from "@/components/ui/LocationAutocomplete";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useConnectionStatus } from "@/hooks/useConnectionStatus";
 import type { TrackingMapStyle } from "../utils";
@@ -62,6 +63,9 @@ interface TrackingTopBarProps {
   setShowTraffic: (v: boolean) => void;
   showGeofences: boolean;
   setShowGeofences: (v: boolean) => void;
+  /** Number of geofences available to draw on the map. */
+  geofenceCount: number;
+  isGeofencesLoading?: boolean;
 }
 
 /**
@@ -79,6 +83,8 @@ export function TrackingTopBar({
   setShowTraffic,
   showGeofences,
   setShowGeofences,
+  geofenceCount,
+  isGeofencesLoading = false,
 }: TrackingTopBarProps) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
@@ -89,6 +95,29 @@ export function TrackingTopBar({
   const iconButtonClass =
     "h-9 w-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 transition-colors";
   const activeIconButtonClass = "bg-blue-50 text-blue-600 hover:bg-blue-100";
+
+  // Geofence toggle with feedback: the layer is invisible when there is nothing
+  // to draw, so say what happened. With no geofences the toggle stays off.
+  const toggleGeofences = (next: boolean) => {
+    if (next) {
+      if (isGeofencesLoading) {
+        toast.info("Geofences are still loading. Try again in a moment.", { id: "geofence-layer" });
+        return;
+      }
+      if (geofenceCount === 0) {
+        toast.info("No geofences available to show. Create one in Geofencing first.", { id: "geofence-layer" });
+        return;
+      }
+      setShowGeofences(true);
+      toast.success(
+        `Geofence layer on — showing ${geofenceCount} geofence${geofenceCount === 1 ? "" : "s"}.`,
+        { id: "geofence-layer" },
+      );
+    } else {
+      setShowGeofences(false);
+      toast("Geofence layer off.", { id: "geofence-layer" });
+    }
+  };
 
   // Collapses back to the icon-only button on blur — focus moving to
   // anything outside this container (including clicking the map). A blur
@@ -172,8 +201,9 @@ export function TrackingTopBar({
         </DropdownMenu>
 
         <button
-          onClick={() => setShowGeofences(!showGeofences)}
-          aria-label="Toggle layers"
+          onClick={() => toggleGeofences(!showGeofences)}
+          aria-label="Toggle geofence layer"
+          title="Show or hide geofences"
           className={cn(iconButtonClass, showGeofences && activeIconButtonClass)}
         >
           <Layers className="h-4 w-4" />
@@ -244,7 +274,7 @@ export function TrackingTopBar({
               <input
                 type="checkbox"
                 checked={showGeofences}
-                onChange={(e) => setShowGeofences(e.target.checked)}
+                onChange={(e) => toggleGeofences(e.target.checked)}
                 className="h-4 w-4"
               />
             </label>

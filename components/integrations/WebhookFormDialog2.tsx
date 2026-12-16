@@ -236,6 +236,7 @@ function WebhookFormBody({
         mutationFn: () => api.createWebhook(buildPayload()),
         onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ['webhooks'] })
+            queryClient.invalidateQueries({ queryKey: ['webhooks-stats'] })
             toast.success('Webhook created')
             if (res.data.secret_key) onSecretIssued(res.data.secret_key)
             onOpenChange(false)
@@ -247,6 +248,7 @@ function WebhookFormBody({
         mutationFn: () => api.updateWebhook(editing!.id, { ...buildPayload(), status: form.status }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['webhooks'] })
+            queryClient.invalidateQueries({ queryKey: ['webhooks-stats'] })
             toast.success('Webhook updated')
             onOpenChange(false)
         },

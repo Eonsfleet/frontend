@@ -132,7 +132,7 @@ export default function TrackingPage() {
     enabled: !!token && viewMode === "focused",
   });
 
-  const { data: geofencesData } = useQuery({
+  const { data: geofencesData, isLoading: isGeofencesLoading } = useQuery({
     queryKey: ["geofences-tracking"],
     queryFn: () => getGeofences({ per_page: 100 }),
     enabled: !!token,
@@ -790,6 +790,8 @@ export default function TrackingPage() {
                 setShowTraffic={setShowTraffic}
                 showGeofences={showGeofences}
                 setShowGeofences={setShowGeofences}
+                geofenceCount={geofences.length}
+                isGeofencesLoading={isGeofencesLoading}
               />
             </div>
 

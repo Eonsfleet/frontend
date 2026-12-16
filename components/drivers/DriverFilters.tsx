@@ -58,7 +58,7 @@ export function DriverFilters({
               variant="default"
               className="ml-2 bg-blue-600 px-2 h-5 flex items-center justify-center rounded-full text-[10px] capitalize"
             >
-              {statusLabel.replace("_", " ")}
+              {statusLabel.replaceAll("_", " ")}
             </Badge>
           )}
         </Button>
@@ -113,7 +113,7 @@ export function DriverFilters({
             <button
               onClick={() => handleStatusChange("pending_activation")}
               className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors ${
-                filters.status === "pending_approval"
+                filters.status === "pending_activation"
                   ? "bg-blue-50 text-blue-700 font-medium"
                   : "text-slate-700 hover:bg-slate-50"
               }`}

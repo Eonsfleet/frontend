@@ -152,8 +152,8 @@ export function DriverTable({
                 }
 
                 return (
-                    <Badge variant={variant} className="capitalize">
-                        {status}
+                    <Badge variant={variant} className="capitalize whitespace-nowrap">
+                        {status?.replaceAll('_', ' ')}
                     </Badge>
                 )
             },
