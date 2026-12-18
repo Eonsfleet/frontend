@@ -23,6 +23,12 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
     ),
 }))
 
+vi.mock('next/navigation', () => ({
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
+    usePathname: () => '/maintenance/schedules',
+    useSearchParams: () => new URLSearchParams(),
+}))
+
 const mockToast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('sonner', () => ({ toast: mockToast }))
 
@@ -195,6 +201,43 @@ describe('MaintenanceScheduleTable', () => {
     it('shows mileage-based interval', () => {
         wrap(<MaintenanceScheduleTable data={mockSchedules as any} isLoading={false} />)
         expect(screen.getByText('10,000 KM')).toBeInTheDocument()
+    })
+
+    describe('Schedule Target column', () => {
+        const row = (id: string, attrs: Record<string, unknown>) => ({
+            id,
+            attributes: { service_type: 'preventive', status: 'upcoming', schedule_type: 'time', ...attrs },
+            relationships: { vehicle: { registration_number: 'EPE98HM', make: 'lexus', model: 'r350' } },
+        })
+
+        it('shows only the due date when there is no mileage target', () => {
+            wrap(<MaintenanceScheduleTable data={[row('1', { due_date: '2026-11-30T23:00:00.000000Z', mileage: null, expected_odometer: null })] as any} isLoading={false} />)
+            expect(screen.getByTestId('target-date')).toBeInTheDocument()
+            expect(screen.queryByTestId('target-mileage')).not.toBeInTheDocument()
+        })
+
+        it('shows only the mileage when there is no due date', () => {
+            wrap(<MaintenanceScheduleTable data={[row('2', { schedule_type: 'mileage', due_date: null, expected_odometer: '182721.11' })] as any} isLoading={false} />)
+            expect(screen.queryByTestId('target-date')).not.toBeInTheDocument()
+            expect(screen.getByTestId('target-mileage')).toHaveTextContent('182,721.1 km')
+        })
+
+        it('shows both when the schedule has a due date and a mileage target', () => {
+            wrap(<MaintenanceScheduleTable data={[row('3', {
+                schedule_type: 'mileage',
+                due_date: '2026-12-17T23:00:00.000000Z',
+                mileage: { state: 'active', interval_km: 10000, next_due_km: 190000, remaining_km: 7000 },
+            })] as any} isLoading={false} />)
+            expect(screen.getByTestId('target-date')).toBeInTheDocument()
+            expect(screen.getByTestId('target-mileage')).toHaveTextContent('190,000 km')
+        })
+
+        it('shows N/A when there is neither', () => {
+            wrap(<MaintenanceScheduleTable data={[row('4', { due_date: null, mileage: null, expected_odometer: null })] as any} isLoading={false} />)
+            expect(screen.queryByTestId('target-date')).not.toBeInTheDocument()
+            expect(screen.queryByTestId('target-mileage')).not.toBeInTheDocument()
+            expect(screen.getByText('N/A')).toBeInTheDocument()
+        })
     })
 
     it('calls deleteSchedule when Cancel Schedule is clicked', async () => {

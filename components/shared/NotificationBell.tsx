@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import { useNotificationAddress, withLocation } from '@/lib/notificationLocation'
 import { invalidateNotificationInbox } from '@/hooks/useRealtimeNotifications'
+import { resolveNotificationLink } from '@/lib/notificationLink'
 
 function getNotificationTitle(notification: api.Notification) {
     const data = notification.attributes.data
@@ -125,7 +126,7 @@ export function NotificationBell({ showLabel = false }: NotificationBellProps = 
                                     onClick={() => {
                                         if (!n.attributes.is_read) markReadMutation.mutate(n.id)
                                         const actionUrl = getActionUrl(n)
-                                        if (actionUrl) window.location.href = actionUrl
+                                        if (actionUrl) window.location.href = resolveNotificationLink(actionUrl)
                                     }}
                                 >
                                     <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">

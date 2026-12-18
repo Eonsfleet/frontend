@@ -7,6 +7,7 @@ import { getEcho } from '@/lib/echo'
 import { useAuthStore } from '@/store/authStore'
 import { resolveNotificationAddress, withLocation } from '@/lib/notificationLocation'
 import type { RealtimeNotificationPayload } from '@/lib/api/notifications'
+import { resolveNotificationLink } from '@/lib/notificationLink'
 
 export const NOTIFICATION_INBOX_KEYS = [
     ['notifications', 'inbox'],
@@ -42,7 +43,7 @@ export function useRealtimeNotifications() {
                     ? {
                         label: 'Open',
                         onClick: () => {
-                            window.location.href = payload.action_url as string
+                            window.location.href = resolveNotificationLink(payload.action_url as string)
                         },
                     }
                     : undefined,

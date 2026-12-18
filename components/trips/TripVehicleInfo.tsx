@@ -27,6 +27,7 @@ interface TripVehicleInfoProps {
             status?: string | null
             device_status?: string | null
             is_online?: boolean
+            connectivity?: { state: string; label: string; is_online: boolean; last_seen_at?: string | null; silent_for?: string }
             device_connected?: boolean
             is_allocated?: boolean
             last_packet_received_at?: string | null
@@ -35,7 +36,7 @@ interface TripVehicleInfoProps {
             fuel_capacity_unit?: string
             fuel_sensor_conversion_factor?: number | null
             odometer?: VehicleOdometer | null
-            tire_psi?: number | null
+            tire_psi?: Record<string, number> | null
             gvm?: number | null
             created_at?: string
             updated_at?: string
@@ -68,6 +69,9 @@ export function TripVehicleInfo({ vehicle }: TripVehicleInfoProps) {
         }
     }
 
+    const isOnline = vehicle.attributes.connectivity?.is_online ?? vehicle.attributes.is_online
+    const connectivityLabel = vehicle.attributes.connectivity?.label ?? (isOnline ? 'Online' : 'Offline')
+
     const getStatusColor = (isOnline?: boolean) => {
         return isOnline 
             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -87,8 +91,8 @@ export function TripVehicleInfo({ vehicle }: TripVehicleInfoProps) {
                 <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                         <p className="text-xl font-bold text-slate-900">{vehicleName}</p>
-                        <span className={`text-[10px] font-bold uppercase px-2 py-1 rounded-full border ${getStatusColor(vehicle.attributes.is_online)}`}>
-                            {vehicle.attributes.is_online ? 'Online' : 'Offline'}
+                        <span className={`text-[10px] font-bold uppercase px-2 py-1 rounded-full border ${getStatusColor(isOnline)}`}>
+                            {connectivityLabel}
                         </span>
                     </div>
                     <p className="text-sm text-slate-600 font-medium">{vehicle.attributes.registration_number}</p>
@@ -188,7 +192,7 @@ export function TripVehicleInfo({ vehicle }: TripVehicleInfoProps) {
                     </div>
                     <p className="text-sm text-slate-900 font-medium">
                         {vehicle.attributes.fuel_capacity 
-                            ? `${vehicle.attributes.fuel_capacity} ${vehicle.attributes.fuel_capacity_unit || 'L'}` 
+                            ? `${vehicle.attributes.fuel_capacity} ${(vehicle.attributes.fuel_capacity_unit || 'L').toUpperCase()}` 
                             : 'N/A'}
                     </p>
                 </div>
