@@ -77,7 +77,7 @@ export default function SubscriptionOverviewPage() {
 
     const status = billing.normalizeSubscriptionStatus(subscription?.status)
     const vehicleLimit = subscription?.vehicle_limit ?? null
-    const vehicleCount = subscription?.vehicle_count ?? 0
+    const vehicleCount = subscription?.registered_vehicle_count ?? subscription?.vehicle_count ?? 0
     const vehicleUsage = vehicleLimit && vehicleLimit > 0 ? Math.min(100, Math.round((vehicleCount / vehicleLimit) * 100)) : 0
     const capabilities = subscription?.capabilities ?? []
 
@@ -143,7 +143,7 @@ export default function SubscriptionOverviewPage() {
                             <p className="text-sm font-medium text-slate-500">{vehicleLimit ? `${vehicleLimit.toLocaleString()} limit` : 'No fixed limit'}</p>
                         </div>
                         <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
-                            <span className="block h-full rounded-full bg-blue-600" style={{ width: `${vehicleLimit ? vehicleUsage : 100}%` }} />
+                            <span className="block h-full rounded-full bg-blue-600" style={{ width: `${vehicleLimit ? vehicleUsage : vehicleCount > 0 ? 100 : 0}%` }} />
                         </div>
                         <p className="mt-3 text-xs text-slate-500">
                             {subscription?.ends_at ? <>Next billing <BillingDateDisplay date={subscription.ends_at} /></> : 'Next billing date is not set'}
@@ -169,7 +169,7 @@ export default function SubscriptionOverviewPage() {
                         {subscription ? (
                             <div className="grid grid-cols-1 gap-3 py-4 sm:grid-cols-2">
                                 <Detail label="Billing cycle" value={subscription.billing_cycle} />
-                                <Detail label="Payment state" value={status.replaceAll('_', ' ')} />
+                                <Detail label="Payment state" value={(subscription.payment_state ?? status).replaceAll('_', ' ')} />
                                 <Detail label="Vehicle limit" value={vehicleLimit ? vehicleLimit.toLocaleString() : 'No fixed limit'} />
                                 <Detail label="Admin limit" value={subscription.admin_limit ? subscription.admin_limit.toLocaleString() : 'Flexible'} />
                                 <div className="rounded-lg bg-slate-50 px-4 py-3 sm:col-span-2">

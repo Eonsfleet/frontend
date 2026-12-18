@@ -58,8 +58,11 @@ export default function TripDetailPage() {
         switch (status) {
             case 'pending':
                 return { label: 'Pending', className: 'bg-amber-50 text-amber-700 border-amber-200' }
+            case 'scheduled':
+                return { label: 'Scheduled', className: 'bg-violet-50 text-violet-700 border-violet-200' }
+            case 'in_progress':
             case 'ongoing':
-                return { label: 'Ongoing', className: 'bg-blue-50 text-blue-700 border-blue-200' }
+                return { label: 'In progress', className: 'bg-blue-50 text-blue-700 border-blue-200' }
             case 'completed':
                 return { label: 'Completed', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
             case 'cancelled':
@@ -88,14 +91,18 @@ export default function TripDetailPage() {
         }
         : undefined
 
+    // The API reports actual_start_time / actual_end_time (older payloads used started_at / completed_at).
+    const actualStart = trip.attributes.actual_start_time ?? trip.attributes.started_at ?? null
+    const actualEnd = trip.attributes.actual_end_time ?? trip.attributes.completed_at ?? null
+
     // Build checkpoints for timeline
     const timelineCheckpoints = [
         {
             name: typeof trip.attributes.start_location === 'string' 
                 ? trip.attributes.start_location 
                 : trip.attributes.start_location?.name || 'Start',
-            timestamp: trip.attributes.started_at,
-            completed: !!trip.attributes.started_at,
+            timestamp: actualStart,
+            completed: !!actualStart,
         },
         ...(checkpointsData?.data || []).map((cp: any) => ({
             name: cp.attributes?.location_name || cp.name || cp.location || 'Checkpoint',
@@ -106,8 +113,8 @@ export default function TripDetailPage() {
             name: typeof trip.attributes.end_location === 'string'
                 ? trip.attributes.end_location
                 : trip.attributes.end_location?.name || 'Destination',
-            timestamp: trip.attributes.completed_at,
-            completed: !!trip.attributes.completed_at,
+            timestamp: actualEnd,
+            completed: !!actualEnd,
         },
     ]
 
@@ -118,43 +125,22 @@ export default function TripDetailPage() {
         name: cp.attributes?.location_name || 'Checkpoint',
     })).filter((wp: any) => wp.latitude !== 0 && wp.longitude !== 0)
 
-    // Mock data for demonstration (replace with real data from API)
-    const mockMessages = [
-        {
-            id: 1,
-            sender: 'driver' as const,
-            text: 'Hi Olamide',
-            timestamp: new Date().toISOString(),
-            read: true,
-        },
-        {
-            id: 2,
-            sender: 'driver' as const,
-            text: 'Hi Olamide',
-            timestamp: new Date().toISOString(),
-            read: true,
-        },
-        {
-            id: 3,
-            sender: 'user' as const,
-            text: 'Hello Jumoke',
-            timestamp: new Date().toISOString(),
-            read: true,
-        },
-        {
-            id: 4,
-            sender: 'user' as const,
-            text: 'Its nice matching up with, by the way you are very beautiful',
-            timestamp: new Date().toISOString(),
-            read: true,
-        },
-    ]
+    // Driver chat and cargo photos have no endpoint yet, so they render their empty states.
+    const driverAttrs = trip.relationships?.driver?.attributes
+    const driverName = driverAttrs?.full_name || trip.relationships?.driver?.name || 'Driver'
 
-    const mockPhotos = [
-        { id: 1, checkpoint: 'Point 1', location: '232, Agege, Iju-Ishaga Lagos' },
-        { id: 2, checkpoint: 'Point 1', location: '232, Agege, Iju-Ishaga Lagos' },
-        { id: 3, checkpoint: 'Point 1', location: '232, Agege, Iju-Ishaga Lagos' },
-    ]
+    // Last checkpoint reached (the timeline is in route order).
+    const lastReached = [...timelineCheckpoints].reverse().find((c) => c.completed)
+
+    // Distance: use the API values as-is (0 is a real value for a trip that hasn't started).
+    const distanceTotal = trip.attributes.distance_km != null ? Number(trip.attributes.distance_km) : null
+    const distanceCovered = trip.attributes.distance_covered_km ?? 0
+    const distanceRemaining =
+        trip.attributes.distance_remaining_km ??
+        (distanceTotal != null ? Math.max(distanceTotal - distanceCovered, 0) : 0)
+
+    // Capacity: trip max_load, falling back to the vehicle's gvm. Missing values show as 0, never invented numbers.
+    const maxLoad = trip.attributes.max_load ?? trip.relationships?.vehicle?.attributes?.gvm ?? 0
 
     return (
         <div className="p-6 lg:p-8 space-y-6 bg-slate-50 min-h-full">
@@ -299,17 +285,14 @@ export default function TripDetailPage() {
 
                             {/* Stats Cards */}
                             <TripStatsCards
-                                currentLocation={timelineCheckpoints.find(c => c.completed)?.name || 'Unknown'}
-                                avgSpeed={trip.attributes?.avg_speed || 58}
-                                distanceCovered={trip.attributes?.distance_covered_km || 370}
-                                distanceRemaining={trip.attributes?.distance_remaining_km || 370}
+                                currentLocation={lastReached?.name || 'Not started'}
+                                avgSpeed={trip.attributes?.avg_speed ?? 0}
+                                distanceCovered={distanceCovered}
+                                distanceRemaining={distanceRemaining}
                             />
 
                             {/* Cargo Photo Reports */}
-                            <CargoPhotoReports
-                                photos={mockPhotos}
-                                onRequestPhoto={() => console.log('Request photo')}
-                            />
+                            <CargoPhotoReports photos={[]} />
                         </TabsContent>
 
                         <TabsContent value="vehicle" className="mt-6">
@@ -322,16 +305,17 @@ export default function TripDetailPage() {
                 <div className="lg:col-span-1 space-y-6">
                     {/* Vehicle Capacity */}
                     <VehicleCapacityCard
-                        currentLoad={trip.attributes.current_load || 15000}
-                        maxLoad={trip.attributes.max_load || 20000}
-                        loadCategory={trip.attributes.load_category || 'Electronics'}
+                        currentLoad={trip.attributes.current_load ?? 0}
+                        maxLoad={maxLoad}
+                        loadCategory={trip.attributes.load_category || 'Not specified'}
+                        unit={trip.attributes.load_unit || 'kg'}
                     />
 
                     {/* Chat Panel */}
                     <TripChatPanel
-                        driverName="Olamide"
-                        messages={mockMessages}
-                        onSendMessage={(msg) => console.log('Send:', msg)}
+                        driverName={driverName}
+                        driverAvatar={driverAttrs?.avatar}
+                        messages={[]}
                     />
                 </div>
             </div>

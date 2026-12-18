@@ -84,7 +84,7 @@ export function DeviceStatusTile({ filters }: { filters: AnalyticsFilters }) {
     return (
         <WidgetFrame title="Tracking devices" evaluation={evaluation} query={query} isEmpty={!!data && data.total_devices === 0} emptyText="No tracking devices yet.">
             {data && (
-                <div className={cn('grid gap-3', data.connectivity ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3')}>
+                <div className={cn('grid gap-3', data.connectivity ? 'grid-cols-2' : 'grid-cols-3')}>
                     <KpiCard
                         label="Online"
                         value={(data.connectivity ? reportingCount(data.connectivity) : data.online).toLocaleString('en-GB')}
