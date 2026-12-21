@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     DEFAULT_CONNECTIVITY_WINDOWS as W,
+    countsAsOnline,
     formatSilentFor,
     isReporting,
     pickConnectivity,
@@ -44,6 +45,19 @@ describe('helpers', () => {
         expect(isReporting('signal_lost')).toBe(false)
         expect(isReporting(undefined)).toBe(false)
     })
+    it('countsAsOnline adds signal lost and stops at offline', () => {
+        expect(countsAsOnline('online')).toBe(true)
+        expect(countsAsOnline('delayed')).toBe(true)
+        expect(countsAsOnline('signal_lost')).toBe(true)
+        expect(countsAsOnline('offline')).toBe(false)
+        expect(countsAsOnline('dormant')).toBe(false)
+        expect(countsAsOnline('not_connected')).toBe(false)
+        expect(countsAsOnline(undefined)).toBe(false)
+    })
+    it('a signal lost tracker resolves as online', () => {
+        expect(resolveConnectivity({ lastPacketAt: ago(60), windows: W, now: NOW }).is_online).toBe(true)
+        expect(resolveConnectivity({ lastPacketAt: ago(121), windows: W, now: NOW }).is_online).toBe(false)
+    })
     it('formats silent time', () => {
         expect(formatSilentFor(4)).toBe('4 min')
         expect(formatSilentFor(300)).toBe('5 h')
@@ -67,13 +81,13 @@ describe('deviceStatusBreakdown', () => {
         const rows = deviceStatusBreakdown({ online: 5, offline: 2 })
         expect(rows.map((r) => [r.key, r.value])).toEqual([['online', 5], ['offline', 2]])
     })
-    it('counts delayed as online and hides empty extra states', async () => {
+    it('counts delayed and signal lost as online and hides empty extra states', async () => {
         const { deviceStatusBreakdown } = await import('@/lib/connectivity')
         const rows = deviceStatusBreakdown({
             connectivity: { online: 4, delayed: 1, signal_lost: 2, offline: 0, dormant: 0, not_connected: 3 },
         })
         expect(rows.map((r) => [r.key, r.value])).toEqual([
-            ['online', 5], ['signal_lost', 2], ['offline', 0], ['not_connected', 3],
+            ['online', 7], ['offline', 0], ['not_connected', 3],
         ])
     })
 })
@@ -99,6 +113,6 @@ describe('settings draft', () => {
     })
     it('describes the timeline in words', async () => {
         const { describeTimeline } = await import('@/lib/connectivity')
-        expect(describeTimeline(platform)).toBe('Online up to 2 min, Delayed to 10 min, Signal lost to 2 h, then Offline.')
+        expect(describeTimeline(platform)).toBe('Online up to 2 min, Delayed to 10 min, Signal lost to 2 h (still online), then Offline.')
     })
 })

@@ -200,7 +200,7 @@ export default function DashboardPage() {
   // Connectivity summary — sourced directly from GET /analytics/gps/device-status,
   // the backend's own device-connectivity tally, rather than derived from a vehicle list.
   const dynamicDeviceStatusData = useMemo(() => {
-    // Online = online + delayed; signal lost / dormant / not yet connected appear only when
+    // Online = online + delayed + signal lost; dormant / not yet connected appear only when
     // the backend sends the connectivity breakdown, otherwise the plain online/offline pair.
     return deviceStatusBreakdown(deviceStatus).map(({ name, value, color }) => ({ name, value, color }));
   }, [deviceStatus]);

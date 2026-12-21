@@ -7,7 +7,7 @@
  */
 
 import { isMovingSpeed } from "@/lib/movement";
-import { isConnectivityState, isReporting, type ConnectivityState } from "@/lib/connectivity";
+import { countsAsOnline, isConnectivityState, type ConnectivityState } from "@/lib/connectivity";
 
 export type VehicleStatusKey = "moving" | "parked" | "idle" | "offline" | "alarm";
 
@@ -194,8 +194,9 @@ export function matchesStatusBucket(
     case "online":
       // "Online" = the device is reachable and not in an alarm state — i.e. any
       // live vehicle (moving / idle / parked), the complement of offline.
-      // "Online" includes delayed (still reporting), never signal lost.
-      if (conn) return isReporting(conn) && key !== "alarm";
+      // "Online" includes delayed and signal lost: a tracker is offline only once
+      // it passes the offline window. Signal lost remains its own filter on top.
+      if (conn) return countsAsOnline(conn) && key !== "alarm";
       return key !== "offline" && key !== "alarm";
     default:
       return false;

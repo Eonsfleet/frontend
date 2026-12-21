@@ -166,7 +166,6 @@ export function TrackingSidebar({
   const fleetSummary = useMemo(() => {
     let online = 0;
     let offline = 0;
-    let signalLost = 0;
     let moving = 0;
     let stopped = 0;
     let alarm = 0;
@@ -181,10 +180,9 @@ export function TrackingSidebar({
       };
       const hasAlarm = alarmState[v.id] === true;
       if (hasAlarm) alarm++;
-      // Online includes delayed. Signal lost is its own bucket; dormant and
-      // not-yet-connected trackers are neither online nor an offline incident.
+      // Online includes delayed and signal lost; dormant and not-yet-connected
+      // trackers are neither online nor an offline incident.
       if (matchesStatusBucket("online", input, hasAlarm)) online++;
-      else if (matchesStatusBucket("signal_lost", input, hasAlarm)) signalLost++;
       else if (loc?.connectivity_state) {
         if (loc.connectivity_state === "offline") offline++;
       } else offline++;
@@ -195,7 +193,6 @@ export function TrackingSidebar({
       total: cardScopedVehicles.length,
       online,
       offline,
-      signalLost,
       moving,
       stopped,
       alarm,
@@ -286,14 +283,6 @@ export function TrackingSidebar({
                   tint: "bg-emerald-50",
                   text: "text-emerald-600",
                   labelText: "text-emerald-500",
-                },
-                {
-                  key: "signal_lost",
-                  label: "Signal lost",
-                  value: fleetSummary.signalLost,
-                  tint: "bg-amber-50",
-                  text: "text-amber-600",
-                  labelText: "text-amber-500",
                 },
                 {
                   key: "offline",

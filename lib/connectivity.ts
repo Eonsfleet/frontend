@@ -89,7 +89,7 @@ export const CONNECTIVITY_STYLE: Record<ConnectivityState, ConnectivityStyle> = 
     badge: "bg-amber-50 text-amber-700 border-amber-200",
     dot: "bg-amber-500",
     text: "text-amber-600",
-    hint: "Common causes: no network coverage, low SIM data or power.",
+    hint: "Common causes: no network coverage, low SIM data or power. Still counted as online.",
   },
   offline: {
     label: "Offline",
@@ -118,9 +118,18 @@ export function isConnectivityState(v: unknown): v is ConnectivityState {
   return typeof v === "string" && (CONNECTIVITY_STATES as string[]).includes(v);
 }
 
-/** True when the tracker counts as reporting (online + delayed). */
+/** True when the tracker is reporting right now (online + delayed). */
 export function isReporting(state: ConnectivityState | null | undefined): boolean {
   return state === "online" || state === "delayed";
+}
+
+/**
+ * True when the tracker counts as online: reporting, or signal lost. A tracker only
+ * goes offline once its silence passes the offline window. Signal lost stays visible
+ * as a marker (amber ring, its own filter) but is not counted against the fleet.
+ */
+export function countsAsOnline(state: ConnectivityState | null | undefined): boolean {
+  return isReporting(state) || state === "signal_lost";
 }
 
 /** Parses API timestamps, which may arrive without a zone suffix (UTC). */
@@ -180,7 +189,7 @@ export function resolveConnectivity(params: {
   return {
     state,
     label: CONNECTIVITY_STYLE[state].label,
-    is_online: isReporting(state),
+    is_online: countsAsOnline(state),
     last_seen_at: new Date(lastMs).toISOString(),
     silent_minutes: Math.floor(silentMinutes),
     silent_for: formatSilentFor(silentMinutes),
@@ -195,7 +204,7 @@ export function readConnectivity(raw: unknown): Connectivity | null {
   return {
     state: c.state,
     label: c.label || CONNECTIVITY_STYLE[c.state].label,
-    is_online: typeof c.is_online === "boolean" ? c.is_online : isReporting(c.state),
+    is_online: typeof c.is_online === "boolean" ? c.is_online : countsAsOnline(c.state),
     last_seen_at: c.last_seen_at ?? null,
     silent_minutes: typeof c.silent_minutes === "number" ? c.silent_minutes : null,
     silent_for: c.silent_for ?? null,
@@ -293,9 +302,9 @@ export function describeConnectivityShort(c: Connectivity | null | undefined): s
   }
 }
 
-/** Sum of the counts that mean "reporting". */
+/** Sum of the counts that mean "online": online, delayed and signal lost. */
 export function reportingCount(counts: Partial<ConnectivityCounts> | null | undefined): number {
-  return (counts?.online ?? 0) + (counts?.delayed ?? 0);
+  return (counts?.online ?? 0) + (counts?.delayed ?? 0) + (counts?.signal_lost ?? 0);
 }
 
 /** Words for the settings preview, e.g. "2 min", "2 h". */
@@ -315,7 +324,7 @@ export const CONNECTIVITY_CHART_COLOR: Record<string, string> = {
 };
 
 /**
- * Summary rows for a device-status response. "Online" is online + delayed. Without the
+ * Summary rows for a device-status response. "Online" is online + delayed + signal lost. Without the
  * `connectivity` block (older backend) it falls back to the plain online/offline numbers.
  * Zero-count extra states are left out so the chart stays calm.
  */
@@ -331,7 +340,6 @@ export function deviceStatusBreakdown(
   }
   const rows = [
     { key: "online", name: "Online", value: reportingCount(c), color: CONNECTIVITY_CHART_COLOR.online },
-    { key: "signal_lost", name: "Signal lost", value: c.signal_lost ?? 0, color: CONNECTIVITY_CHART_COLOR.signal_lost },
     { key: "offline", name: "Offline", value: c.offline ?? 0, color: CONNECTIVITY_CHART_COLOR.offline },
     { key: "dormant", name: "Dormant", value: c.dormant ?? 0, color: CONNECTIVITY_CHART_COLOR.dormant },
     { key: "not_connected", name: "Not yet connected", value: c.not_connected ?? 0, color: CONNECTIVITY_CHART_COLOR.not_connected },
@@ -383,5 +391,5 @@ export function validateWindowDraft(
 
 /** "Online up to 2 min, Delayed to 10 min, Signal lost to 2 h, then Offline". */
 export function describeTimeline(w: Pick<ConnectivityWindows, WindowField>): string {
-  return `Online up to ${formatWindow(w.delayed_after_minutes)}, Delayed to ${formatWindow(w.signal_lost_after_minutes)}, Signal lost to ${formatWindow(w.offline_after_minutes)}, then Offline.`;
+  return `Online up to ${formatWindow(w.delayed_after_minutes)}, Delayed to ${formatWindow(w.signal_lost_after_minutes)}, Signal lost to ${formatWindow(w.offline_after_minutes)} (still online), then Offline.`;
 }
