@@ -21,6 +21,29 @@ import { createVehicle, updateVehicle } from '@/lib/api/vehicles'
 import { toast } from 'sonner'
 import { extractApiError } from '@/lib/utils'
 
+/**
+ * The backend's 422 errors keyed by form field, from each error's source pointer
+ * ("/data/attributes/fuel_capacity" is "fuel_capacity"). Empty when there is nothing to attach to a field.
+ */
+export function fieldErrorsFromApi(error: unknown): Record<string, string> {
+    const list = (error as any)?.response?.data?.errors
+    const result: Record<string, string> = {}
+    if (!Array.isArray(list)) return result
+    for (const item of list) {
+        const pointer: unknown = item?.source?.pointer
+        const detail: unknown = item?.detail
+        if (typeof pointer !== 'string' || typeof detail !== 'string') continue
+        const field = pointer.replace(/^\/data\/attributes\//, '').replace(/\//g, '.')
+        if (field && !(field in result)) result[field] = detail
+    }
+    return result
+}
+
+/** Optional text left blank is not sent: the backend turns "" into null and rejects it ("The color field must be a string"). */
+function withoutBlankStrings<T extends Record<string, unknown>>(data: T): T {
+    return Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '')) as T
+}
+
 interface VehicleModalProps {
     isOpen: boolean
     onClose: () => void
@@ -35,10 +58,12 @@ export function VehicleModal({ isOpen, onClose, initialData }: VehicleModalProps
     const { reset } = reading
     // Set once the vehicle is saved with a reading entered: the modal then drives and reports that reading.
     const [savedWithReading, setSavedWithReading] = React.useState(false)
+    const [serverErrors, setServerErrors] = React.useState<Record<string, string> | null>(null)
 
     React.useEffect(() => {
         if (isOpen) {
             setSavedWithReading(false)
+            setServerErrors(null)
             reset()
         }
     }, [isOpen, reset])
@@ -58,7 +83,7 @@ export function VehicleModal({ isOpen, onClose, initialData }: VehicleModalProps
             const { odometer_reading, ...vehicleData } = submission
             const response = initialData
                 ? await updateVehicle(initialData.attributes.uuid, vehicleData as never)
-                : await createVehicle(vehicleData as never)
+                : await createVehicle(withoutBlankStrings(vehicleData) as never)
             return { response, odometer_reading }
         },
         onSuccess: ({ response, odometer_reading }) => {
@@ -75,8 +100,15 @@ export function VehicleModal({ isOpen, onClose, initialData }: VehicleModalProps
                 onClose()
             }
         },
+        onMutate: () => setServerErrors(null),
         onError: (error: any) => {
-            toast.error(extractApiError(error, 'Something went wrong'))
+            const fields = fieldErrorsFromApi(error)
+            if (Object.keys(fields).length > 0) {
+                setServerErrors(fields)
+                toast.error('Some details need attention. Check the highlighted fields.')
+            } else {
+                toast.error(extractApiError(error, 'Something went wrong'))
+            }
         }
     })
 
@@ -121,6 +153,7 @@ export function VehicleModal({ isOpen, onClose, initialData }: VehicleModalProps
                             onCancel={onClose}
                             defaultDistanceUnit={defaultUnit}
                             odometerLedger={odometerLedger}
+                            serverErrors={serverErrors}
                         />
                     )}
                 </div>
