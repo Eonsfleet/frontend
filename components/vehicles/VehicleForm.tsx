@@ -34,6 +34,7 @@ import { Button } from '@/components/ui/button'
 import { Vehicle } from '@/types'
 import { Loader2, LayoutGrid, Cpu, Gauge, Thermometer, Droplet, ClipboardList } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ColorPicker, VEHICLE_COLORS } from './ColorPicker'
 import { OdometerReadingFields } from '@/components/odometer/OdometerReadingFields'
 import { OdometerValue } from '@/components/odometer/OdometerBadge'
 import { buildReading, emptyDraft, type DraftErrors, type PendingReading, type ReadingDraft } from '@/lib/odometerDraft'
@@ -46,21 +47,35 @@ const optionalRate = (max: number, label: string) =>
         if (message) ctx.addIssue({ code: 'custom', message })
     })
 
-const vehicleSchema = z.object({
+const YEAR_MIN = 1900
+const YEAR_MAX = 2050
+
+/**
+ * Mirrors what POST /vehicles enforces (checked against the sandbox): registration number and a fuel tank
+ * capacity above 0 are required, the year is a whole number from 1900 to 2050, and gvm cannot be negative.
+ * Make, model and year are also required here, as the form always asked for them.
+ */
+const buildVehicleSchema = (editing: boolean) => z.object({
     registration_number: z.string().min(1, 'Registration number is required').regex(/^\S+$/, 'No spaces allowed in registration number'),
     make: z.string().min(1, 'Make is required'),
     model: z.string().min(1, 'Model is required'),
-    year: z.string().min(4, 'Enter a valid year'),
+    year: z.string().min(1, 'Year is required').refine(
+        (v) => /^\d+$/.test(v) && Number(v) >= YEAR_MIN && Number(v) <= YEAR_MAX,
+        `Enter a year between ${YEAR_MIN} and ${YEAR_MAX}`,
+    ),
     chasis_number: z.string().optional(),
     display_number: z.string().optional(),
-    color: z.string().optional(),
+    color: z.string().min(1, 'Color is required'),
     fuel_type: z.string().optional(),
     body_type: z.string().optional(),
     type: z.string().optional(),
     status: z.enum(['active', 'inactive', 'in_transit', 'maintenance']),
     device_id: z.string().optional(),
-    gvm: z.coerce.number().optional(),
-    fuel_capacity: z.coerce.number().optional(),
+    gvm: z.coerce.number().min(0, 'Cannot be negative').optional(),
+    // A new vehicle needs a tank capacity above 0; an existing one is only checked for a negative value.
+    fuel_capacity: editing
+        ? z.coerce.number().min(0, 'Cannot be negative').optional()
+        : z.coerce.number().positive('Fuel capacity is required and must be greater than 0'),
     fuel_capacity_unit: z.string().optional(),
     fuel_sensor_conversion_factor: z.coerce.number().optional(),
     fuel_estimation_enabled: z.boolean(),
@@ -74,7 +89,15 @@ const vehicleSchema = z.object({
     }).optional(),
 })
 
+const vehicleSchema = buildVehicleSchema(false)
 type VehicleFormValues = z.infer<typeof vehicleSchema>
+
+/** The tab each field sits on, so a validation error can bring that tab forward. */
+const TECHNICAL_FIELDS = ['chasis_number', 'device_id', 'fuel_type', 'body_type', 'gvm', 'fuel_capacity', 'fuel_capacity_unit', 'fuel_sensor_conversion_factor', 'fuel_estimation_enabled', 'estimated_liters_per_100km', 'estimated_idle_liters_per_hour']
+const tabForField = (name: string) => (name.startsWith('tire_psi') ? 'tires' : TECHNICAL_FIELDS.includes(name) ? 'technical' : 'general')
+
+/** The red asterisk on a required field's label. */
+const Required = () => <span className="text-red-500" aria-hidden="true"> *</span>
 
 /** What the form hands on: the rates as numbers, and null where they were left blank. */
 export type VehicleSubmission = Omit<VehicleFormValues, keyof EstimationPayload> & EstimationPayload & {
@@ -95,9 +118,13 @@ interface VehicleFormProps {
     defaultDistanceUnit?: DistanceUnit
     /** The odometer ledger is on: show the dashboard-reading section. Off (the default), no reading is asked for or sent. */
     odometerLedger?: boolean
+    /** Errors the backend returned, by field name, shown on those fields. */
+    serverErrors?: Record<string, string> | null
 }
 
-export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaultDistanceUnit, odometerLedger = false }: VehicleFormProps) {
+export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaultDistanceUnit, odometerLedger = false, serverErrors }: VehicleFormProps) {
+    const [tab, setTab] = React.useState('general')
+    const schema = React.useMemo(() => buildVehicleSchema(!!initialData), [initialData])
     const currentOdometer = initialData?.attributes.odometer ?? null
     const [readingDraft, setReadingDraft] = React.useState<ReadingDraft>(() =>
         emptyDraft(defaultDistanceUnit ?? currentOdometer?.unit ?? 'km'),
@@ -120,7 +147,7 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
     }
 
     const form = useForm<VehicleFormValues>({
-        resolver: zodResolver(vehicleSchema) as any,
+        resolver: zodResolver(schema) as any,
         defaultValues: initialData ? {
             registration_number: initialData.attributes.registration_number,
             make: initialData.attributes.make,
@@ -128,7 +155,7 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
             year: initialData.attributes.year.toString(),
             chasis_number: initialData.attributes.chasis_number || '',
             display_number: initialData.attributes.display_number || '',
-            color: initialData.attributes.color || '',
+            color: VEHICLE_COLORS.find((c) => c.name === (initialData.attributes.color ?? '').trim().toLowerCase())?.name ?? (initialData.attributes.color || ''),
             fuel_type: initialData.attributes.fuel_type || '',
             body_type: initialData.attributes.body_type || '',
             type: (initialData.attributes.type && ['car', 'van', 'truck', 'bus', 'motorcycle', 'tricycle'].includes(initialData.attributes.type.toLowerCase()))
@@ -161,7 +188,8 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
             status: 'active',
             device_id: '',
             gvm: 0,
-            fuel_capacity: 0,
+            // Left blank: the backend rejects 0, so a value must be typed.
+            fuel_capacity: '' as unknown as number,
             fuel_capacity_unit: 'L',
             fuel_sensor_conversion_factor: 0,
             ...estimationDefaults(),
@@ -176,10 +204,25 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
 
     const estimationEnabled = useWatch({ control: form.control, name: 'fuel_estimation_enabled' })
 
+    // Show the backend's field errors on the fields, and bring the first one's tab forward.
+    React.useEffect(() => {
+        const entries = Object.entries(serverErrors ?? {})
+        if (entries.length === 0) return
+        entries.forEach(([name, message]) => form.setError(name as never, { type: 'server', message }))
+        setTab(tabForField(entries[0][0]))
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [serverErrors])
+
+    // A blocked submit goes to the first tab that has an error instead of failing out of sight.
+    const onInvalid = (errors: Record<string, unknown>) => {
+        const first = Object.keys(errors)[0]
+        if (first) setTab(tabForField(first))
+    }
+
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(submit)} className="space-y-6">
-                <Tabs defaultValue="general" className="w-full">
+            <form onSubmit={form.handleSubmit(submit, onInvalid as never)} className="space-y-6">
+                <Tabs value={tab} onValueChange={setTab} className="w-full">
                     <TabsList className="grid grid-cols-3 mb-6">
                         <TabsTrigger value="general">General Info</TabsTrigger>
                         <TabsTrigger value="technical">Technical Specs</TabsTrigger>
@@ -187,13 +230,13 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
                     </TabsList>
 
                     <TabsContent value="general" className="space-y-4 pt-2">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                             <FormField
                                 control={form.control}
                                 name="registration_number"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Registration Number</FormLabel>
+                                        <FormLabel>Registration Number<Required /></FormLabel>
                                         <FormControl>
                                             <Input placeholder="e.g. ABC-123" {...field} />
                                         </FormControl>
@@ -219,7 +262,7 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
                                 name="make"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Make</FormLabel>
+                                        <FormLabel>Make<Required /></FormLabel>
                                         <FormControl>
                                             <Input placeholder="Toyota, Mercedes, etc." {...field} />
                                         </FormControl>
@@ -232,7 +275,7 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
                                 name="model"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Model</FormLabel>
+                                        <FormLabel>Model<Required /></FormLabel>
                                         <FormControl>
                                             <Input placeholder="Camry, Actros, etc." {...field} />
                                         </FormControl>
@@ -245,7 +288,7 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
                                 name="year"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Year</FormLabel>
+                                        <FormLabel>Year<Required /></FormLabel>
                                         <FormControl>
                                             <Input type="number" {...field} />
                                         </FormControl>
@@ -258,9 +301,9 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
                                 name="color"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Color</FormLabel>
+                                        <FormLabel>Color<Required /></FormLabel>
                                         <FormControl>
-                                            <Input placeholder="e.g. Silver, White" {...field} />
+                                            <ColorPicker value={field.value ?? ''} onChange={field.onChange} invalid={!!form.formState.errors.color} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -432,7 +475,7 @@ export function VehicleForm({ initialData, onSubmit, isLoading, onCancel, defaul
                                 name="fuel_capacity"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Fuel Capacity</FormLabel>
+                                        <FormLabel>Fuel Capacity{!initialData && <Required />}</FormLabel>
                                         <div className="flex gap-2">
                                             <FormControl>
                                                 <Input type="number" className="flex-1" {...field} />
