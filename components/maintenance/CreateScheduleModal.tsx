@@ -51,6 +51,24 @@ import { getVendors } from "@/lib/api/vendors";
 import { toast } from "sonner";
 import { cn, extractApiError } from "@/lib/utils";
 import { Plus, X } from "lucide-react";
+import axios from "axios";
+import type { ApiError } from "@/types/common";
+
+type FieldKey = "vehicle_id" | "service_type" | "description" | "interval_value" | "checklists";
+
+/** Which step each field lives on, so the form can jump back to it. */
+const FIELD_STEP: Record<FieldKey, number> = { vehicle_id: 1, service_type: 1, description: 1, interval_value: 2, checklists: 3 };
+
+/** A small inline message under a field. */
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p role="alert" className="text-[10px] font-bold uppercase tracking-tight text-rose-600">{message}</p>;
+}
+
+/** The right-hand "Required" hint, styled like the vendor's "Optional — assign later". */
+function RequiredHint({ children = "Required" }: { children?: React.ReactNode }) {
+  return <span className="text-[9px] font-bold uppercase tracking-widest text-rose-500">{children}</span>;
+}
 
 interface CreateMaintenanceScheduleModalProps {
   open: boolean;
@@ -63,6 +81,17 @@ const SERVICE_TYPES = [
   { value: "preventive", label: "Preventive" },
   { value: "corrective", label: "Corrective" },
 ];
+
+function apiFieldErrors(error: unknown): Partial<Record<FieldKey, string>> {
+  if (!axios.isAxiosError(error)) return {};
+  const data = error.response?.data as ApiError | undefined;
+  const out: Partial<Record<FieldKey, string>> = {};
+  for (const e of data?.errors ?? []) {
+    const field = (e.source?.pointer ?? "").split("/").pop()?.replace(/\.\d+$/, "") as FieldKey | undefined;
+    if (field && field in FIELD_STEP && !out[field]) out[field] = e.detail;
+  }
+  return out;
+}
 
 export function CreateMaintenanceScheduleModal({
   open,
@@ -80,6 +109,8 @@ export function CreateMaintenanceScheduleModal({
   const [unitDropdownOpen, setUnitDropdownOpen] = React.useState(false);
   const [vendorDropdownOpen, setVendorDropdownOpen] = React.useState(false);
   const [datePopoverOpen, setDatePopoverOpen] = React.useState(false);
+  // Messages under fields: our own checks (shown once Continue is pressed) and the API's, by field.
+  const [errors, setErrors] = React.useState<Partial<Record<FieldKey, string>>>({});
   const [newChecklistForm, setNewChecklistForm] = React.useState({
     name: "",
     description: "",
@@ -134,6 +165,14 @@ export function CreateMaintenanceScheduleModal({
       resetForm();
     },
     onError: (error: unknown) => {
+      const fieldErrors = apiFieldErrors(error);
+      const fields = Object.keys(fieldErrors) as FieldKey[];
+      if (fields.length) {
+        setErrors(fieldErrors);
+        setStep(Math.min(...fields.map((k) => FIELD_STEP[k])));
+        toast.error("Some details are missing. Check the highlighted fields.");
+        return;
+      }
       toast.error(extractApiError(error, "Failed to create schedule"));
     },
   });
@@ -152,6 +191,7 @@ export function CreateMaintenanceScheduleModal({
             ...prev,
             checklists: [...prev.checklists, newChecklistId],
           }));
+          setErrors((prev) => ({ ...prev, checklists: undefined }));
         }
         setShowCreateChecklistModal(false);
         setNewChecklistForm({ name: "", description: "" });
@@ -162,8 +202,37 @@ export function CreateMaintenanceScheduleModal({
       },
     });
 
+  /** What's missing on a step. The API requires a description, at least one checklist, and an interval for a recurring cycle. */
+  const stepErrors = (s: number, data = formData): Partial<Record<FieldKey, string>> => {
+    const e: Partial<Record<FieldKey, string>> = {};
+    if (s === 1) {
+      if (!data.vehicle_id) e.vehicle_id = "Select the vehicle to schedule";
+      if (!data.service_type) e.service_type = "Select a service category";
+      if (!data.description.trim()) e.description = "Describe the service: the description is required";
+    }
+    if (s === 2) {
+      const n = Number(data.interval_value);
+      if (data.is_recurring && !data.interval_value) e.interval_value = "Enter how often it repeats: a recurring cycle needs an interval";
+      else if (data.interval_value && !(Number.isInteger(n) && n > 0)) e.interval_value = "Enter a whole number above 0";
+    }
+    if (s === 3 && data.checklists.length === 0) e.checklists = "Select at least one checklist";
+    return e;
+  };
+
+  /** Clear a field's message as soon as it's fixed. */
+  const update = (patch: Partial<typeof formData>) => {
+    setFormData((prev) => ({ ...prev, ...patch }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      (Object.keys(patch) as string[]).forEach((k) => delete next[k as FieldKey]);
+      if ("is_recurring" in patch && !patch.is_recurring) delete next.interval_value;
+      return next;
+    });
+  };
+
   const resetForm = () => {
     setStep(1);
+    setErrors({});
     setFormData({
       vehicle_id: preselectedVehicleId ?? "",
       service_type: "",
@@ -182,6 +251,15 @@ export function CreateMaintenanceScheduleModal({
   };
 
   const onSubmit = () => {
+    // Check every step; go back to the first one with something missing.
+    for (const s of [1, 2, 3]) {
+      const e = stepErrors(s);
+      if (Object.keys(e).length) {
+        setErrors(e);
+        setStep(s);
+        return;
+      }
+    }
     handleCreate({
       ...formData,
       interval_value: formData.interval_value
@@ -194,8 +272,16 @@ export function CreateMaintenanceScheduleModal({
     });
   };
 
-  const nextStep = () => setStep((s) => Math.min(s + 1, 4));
-  const prevStep = () => setStep((s) => Math.max(s - 1, 1));
+  const nextStep = () => {
+    const e = stepErrors(step);
+    if (Object.keys(e).length) return setErrors(e);
+    setErrors({});
+    setStep((s) => Math.min(s + 1, 4));
+  };
+  const prevStep = () => {
+    setErrors({});
+    setStep((s) => Math.max(s - 1, 1));
+  };
 
   const renderStepIndicators = () => (
     <div className="flex items-center justify-center gap-2 mb-8">
@@ -300,10 +386,7 @@ export function CreateMaintenanceScheduleModal({
                                 key={v.id}
                                 value={v.attributes.registration_number}
                                 onSelect={() => {
-                                  setFormData({
-                                    ...formData,
-                                    vehicle_id: v.id.toString(),
-                                  });
+                                  update({ vehicle_id: v.id.toString() });
                                   setVehicleDropdownOpen(false);
                                 }}
                                 className="font-bold uppercase text-[10px] tracking-tight py-3 px-4"
@@ -332,6 +415,7 @@ export function CreateMaintenanceScheduleModal({
                     </PopoverContent>
                   </Popover>
                 )}
+                <FieldError message={errors.vehicle_id} />
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
@@ -375,10 +459,7 @@ export function CreateMaintenanceScheduleModal({
                               key={t.value}
                               value={t.label}
                               onSelect={() => {
-                                setFormData({
-                                  ...formData,
-                                  service_type: t.value,
-                                });
+                                update({ service_type: t.value });
                                 setServiceCategoryOpen(false);
                               }}
                               className="font-bold uppercase text-[10px] tracking-tight py-3 px-4"
@@ -399,19 +480,23 @@ export function CreateMaintenanceScheduleModal({
                     </Command>
                   </PopoverContent>
                 </Popover>
+                <FieldError message={errors.service_type} />
               </div>
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                  Brief Description
-                </Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                    Brief Description
+                  </Label>
+                  <RequiredHint />
+                </div>
                 <Textarea
-                  className="rounded-xl border-slate-100 bg-slate-50/50 min-h-[100px] font-medium text-sm focus:ring-slate-900"
+                  aria-invalid={!!errors.description}
+                  className={cn("rounded-xl border-slate-100 bg-slate-50/50 min-h-[100px] font-medium text-sm focus:ring-slate-900", errors.description && "border-rose-300 bg-rose-50/40")}
                   placeholder="Enter any specific details about this service cycle..."
                   value={formData.description}
-                  onChange={(e) =>
-                    setFormData({ ...formData, description: e.target.value })
-                  }
+                  onChange={(e) => update({ description: e.target.value })}
                 />
+                <FieldError message={errors.description} />
               </div>
             </div>
           )}
@@ -454,20 +539,20 @@ export function CreateMaintenanceScheduleModal({
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                        Every
-                      </Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                          Every
+                        </Label>
+                        {formData.is_recurring && <RequiredHint />}
+                      </div>
                       <Input
                         type="number"
-                        className="h-12 rounded-xl border-slate-100 bg-slate-50"
+                        min={1}
+                        aria-invalid={!!errors.interval_value}
+                        className={cn("h-12 rounded-xl border-slate-100 bg-slate-50", errors.interval_value && "border-rose-300 bg-rose-50/40")}
                         placeholder="e.g. 3"
                         value={formData.interval_value}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            interval_value: e.target.value,
-                          })
-                        }
+                        onChange={(e) => update({ interval_value: e.target.value })}
                       />
                     </div>
                     <div className="space-y-2">
@@ -529,6 +614,7 @@ export function CreateMaintenanceScheduleModal({
                       </Popover>
                     </div>
                   </div>
+                  <FieldError message={errors.interval_value} />
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
                       Initial Date
@@ -567,21 +653,22 @@ export function CreateMaintenanceScheduleModal({
               ) : (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                      Interval (KM)
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        Interval (KM)
+                      </Label>
+                      {formData.is_recurring && <RequiredHint />}
+                    </div>
                     <Input
                       type="number"
-                      className="h-12 rounded-xl border-slate-100 bg-slate-50 font-bold uppercase text-xs"
+                      min={1}
+                      aria-invalid={!!errors.interval_value}
+                      className={cn("h-12 rounded-xl border-slate-100 bg-slate-50 font-bold uppercase text-xs", errors.interval_value && "border-rose-300 bg-rose-50/40")}
                       placeholder="e.g. 5000"
                       value={formData.interval_value}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          interval_value: e.target.value,
-                        })
-                      }
+                      onChange={(e) => update({ interval_value: e.target.value })}
                     />
+                    <FieldError message={errors.interval_value} />
                   </div>
                 </div>
               )}
@@ -592,14 +679,12 @@ export function CreateMaintenanceScheduleModal({
                     Recurring Cycle
                   </Label>
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">
-                    Auto-schedule next occurrence
+                    {formData.is_recurring ? "Needs an interval above" : "Auto-schedule next occurrence"}
                   </p>
                 </div>
                 <Switch
                   checked={formData.is_recurring}
-                  onCheckedChange={(c) =>
-                    setFormData({ ...formData, is_recurring: c })
-                  }
+                  onCheckedChange={(c) => update({ is_recurring: c })}
                 />
               </div>
             </div>
@@ -694,9 +779,12 @@ export function CreateMaintenanceScheduleModal({
               </div>
 
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                  Standard Checklists
-                </Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                    Standard Checklists
+                  </Label>
+                  <RequiredHint>Required — at least one</RequiredHint>
+                </div>
 
                 {/* Selected Checklists Display */}
                 {formData.checklists.length > 0 && (
@@ -716,8 +804,7 @@ export function CreateMaintenanceScheduleModal({
                           {checklistName}
                           <button
                             onClick={() => {
-                              setFormData({
-                                ...formData,
+                              update({
                                 checklists: formData.checklists.filter(
                                   (id) => id !== checklistId,
                                 ),
@@ -739,7 +826,8 @@ export function CreateMaintenanceScheduleModal({
                     <Button
                       variant="outline"
                       role="combobox"
-                      className="w-full justify-between h-12 rounded-xl border-slate-100 bg-slate-50/50 font-bold uppercase text-xs tracking-tight px-4"
+                      aria-invalid={!!errors.checklists}
+                      className={cn("w-full justify-between h-12 rounded-xl border-slate-100 bg-slate-50/50 font-bold uppercase text-xs tracking-tight px-4", errors.checklists && "border-rose-300 bg-rose-50/40")}
                     >
                       {formData.checklists.length > 0 ? (
                         <span className="text-slate-700">
@@ -786,15 +874,13 @@ export function CreateMaintenanceScheduleModal({
                                     const isSelected =
                                       formData.checklists.includes(numId);
                                     if (isSelected) {
-                                      setFormData({
-                                        ...formData,
+                                      update({
                                         checklists: formData.checklists.filter(
                                           (id) => id !== numId,
                                         ),
                                       });
                                     } else {
-                                      setFormData({
-                                        ...formData,
+                                      update({
                                         checklists: [
                                           ...formData.checklists,
                                           numId,
@@ -848,6 +934,7 @@ export function CreateMaintenanceScheduleModal({
                     </Command>
                   </PopoverContent>
                 </Popover>
+                <FieldError message={errors.checklists} />
               </div>
             </div>
           )}
@@ -951,10 +1038,7 @@ export function CreateMaintenanceScheduleModal({
           <Button
             type="button"
             onClick={step === 4 ? onSubmit : nextStep}
-            disabled={
-              isPending ||
-              (step === 1 && (!formData.vehicle_id || !formData.service_type))
-            }
+            disabled={isPending}
             className={cn(
               "px-8 rounded-xl font-black uppercase text-[10px] tracking-widest shadow-xl transition-all",
               step === 4

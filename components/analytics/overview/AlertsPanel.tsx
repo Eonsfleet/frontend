@@ -39,6 +39,7 @@ export function AlertsPanel({ filters }: { filters: AnalyticsFilters }) {
             query={query}
             isEmpty={!!query.data && alerts.length === 0}
             emptyText="No active alerts. Nothing needs attention from fuel, maintenance or incidents."
+            scrollBody
             badge={
                 alerts.length > 0 ? (
                     <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', critical > 0 ? 'bg-an-bad-soft text-an-bad' : 'bg-an-warn-soft text-an-warn')}>

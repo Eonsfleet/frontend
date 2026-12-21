@@ -75,6 +75,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { invalidateNotificationInbox } from "@/hooks/useRealtimeNotifications";
+import { resolveNotificationLink } from '@/lib/notificationLink'
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -616,9 +617,9 @@ export default function NotificationsPage() {
                             className="h-8 w-8 rounded-xl text-slate-400 hover:text-indigo-600"
                             onClick={(event) => {
                               event.stopPropagation();
-                              window.location.href = getActionUrl(
-                                notification,
-                              ) as string;
+                              window.location.href = resolveNotificationLink(
+                                getActionUrl(notification) as string,
+                              );
                             }}
                           >
                             <ExternalLink className="h-4 w-4" />

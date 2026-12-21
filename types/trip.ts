@@ -1,4 +1,5 @@
 export interface TripAttributes {
+    uuid?: string
     trip_number: string
     status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled' | 'pending'
     start_location: {
@@ -15,7 +16,7 @@ export interface TripAttributes {
     actual_end_time?: string | null
     started_at?: string | null
     completed_at?: string | null
-    eta: string | null
+    eta?: string | null
     estimated_time?: string | null
     recurring_type: 'one_time' | 'daily' | 'weekly' | 'monthly'
     recurring_end_date?: string | null
@@ -41,9 +42,10 @@ export interface TripAttributes {
     avg_speed?: number
     distance_covered_km?: number
     distance_remaining_km?: number
-    current_load?: number
-    max_load?: number
-    load_category?: string
+    current_load?: number | null
+    max_load?: number | null
+    load_category?: string | null
+    load_unit?: string | null
     
     created_at?: string
     routes?: Array<{
@@ -103,6 +105,14 @@ export interface Trip {
                 status?: string | null
                 device_status?: string | null
                 is_online?: boolean
+                connectivity?: {
+                    state: string
+                    label: string
+                    is_online: boolean
+                    last_seen_at?: string | null
+                    silent_minutes?: number
+                    silent_for?: string
+                }
                 device_connected?: boolean
                 is_allocated?: boolean
                 last_packet_received_at?: string | null
@@ -111,7 +121,7 @@ export interface Trip {
                 fuel_capacity_unit?: string
                 fuel_sensor_conversion_factor?: number | null
                 odometer?: import('./odometer').VehicleOdometer | null
-                tire_psi?: number | null
+                tire_psi?: Record<string, number> | null
                 gvm?: number | null
                 created_at?: string
                 updated_at?: string

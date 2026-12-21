@@ -24,13 +24,12 @@ export function DeviceFilters({ filters, onFiltersChange }: DeviceFiltersProps) 
             onValueChange={(val) => onFiltersChange({ ...filters, status: val === 'all' ? undefined : val })}
         >
             <SelectTrigger className="w-full sm:w-[180px] h-10 border-slate-200 text-slate-600">
-                <SelectValue placeholder="Filter by status" />
+                <SelectValue placeholder="Filter by state" />
             </SelectTrigger>
             <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="inactive">Inactive</SelectItem>
+                <SelectItem value="all">All State</SelectItem>
                 <SelectItem value="offline">Offline</SelectItem>
+                <SelectItem value="online">Online</SelectItem>
             </SelectContent>
         </Select>
     )
