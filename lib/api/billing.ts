@@ -7,6 +7,8 @@ export interface OrganizationSubscription {
     id: number
     status: 'active' | 'trial' | 'grace' | 'restricted' | 'suspended' | 'expired'
     dunning_stage: DunningStage
+    /** The backend's payment_state, e.g. "current". Separate from the subscription status. */
+    payment_state: string | null
     billing_cycle: 'monthly' | 'yearly'
     plan: { id: number; name: string; tier: PlanTier; price: number }
     capabilities: Capability[]
@@ -14,6 +16,10 @@ export interface OrganizationSubscription {
     user_limit?: number | null
     admin_limit?: number | null
     vehicle_count: number
+    /** Vehicles registered to the organisation; falls back to vehicle_count when the API omits it. */
+    registered_vehicle_count: number
+    /** Vehicles currently active; falls back to vehicle_count when the API omits it. */
+    active_vehicle_count: number
     starts_at: string
     ends_at: string | null
     currency: string
@@ -40,6 +46,8 @@ export interface SubscriptionApiResponse {
             next_billing_date?: string | null
             trial_ends_at?: string | null
             vehicle_count?: number | null
+            registered_vehicle_count?: number | null
+            active_vehicle_count?: number | null
             currency?: string | null
             is_payment_restricted?: boolean
             scheduled_plan_id?: number | null
@@ -103,6 +111,13 @@ export const normalizePaymentStatus = (status?: string | null): PaymentStatus =>
     return 'PENDING'
 }
 
+/** The backend's payment_state / is_payment_restricted as the app's dunning stage. "current" and anything unknown is no stage. */
+export const dunningStageFrom = (paymentState?: string | null, restricted?: boolean | null): DunningStage => {
+    const state = String(paymentState ?? '').toLowerCase()
+    if (state === 'grace' || state === 'restricted' || state === 'suspended') return state
+    return restricted ? 'restricted' : null
+}
+
 export const getOrganizationSubscription = async (): Promise<OrganizationSubscription | null> => {
     const response = await apiClient.get<SubscriptionApiResponse>('/subscriptions/organization/current')
 
@@ -114,7 +129,7 @@ export const getOrganizationSubscription = async (): Promise<OrganizationSubscri
 
     const lName = planName.toLowerCase()
     let tier: PlanTier = 'starter'
-    if (lName.includes('growth')) tier = 'growth'
+    if (lName.includes('growth') || lName.includes('professional')) tier = 'growth'
     if (lName.includes('enterprise')) tier = 'enterprise'
 
     // Extract capabilities from API if available
@@ -156,7 +171,8 @@ export const getOrganizationSubscription = async (): Promise<OrganizationSubscri
     return {
         id: rawData.id,
         status: rawData.attributes.status,
-        dunning_stage: null,
+        dunning_stage: dunningStageFrom(rawData.attributes.payment_state, rawData.attributes.is_payment_restricted),
+        payment_state: rawData.attributes.payment_state ?? null,
         billing_cycle: billingCycle,
         plan: {
             id: rawData.relationships.plan.id,
@@ -169,6 +185,8 @@ export const getOrganizationSubscription = async (): Promise<OrganizationSubscri
         user_limit: rawData.relationships.plan.user_limit ?? null,
         admin_limit: rawData.relationships.plan.admin_limit ?? null,
         vehicle_count: rawData.attributes.vehicle_count ?? 0,
+        registered_vehicle_count: rawData.attributes.registered_vehicle_count ?? rawData.attributes.vehicle_count ?? 0,
+        active_vehicle_count: rawData.attributes.active_vehicle_count ?? rawData.attributes.vehicle_count ?? 0,
         starts_at: rawData.attributes.started_at,
         ends_at: rawData.attributes.next_billing_date ?? rawData.attributes.ended_at,
         currency,

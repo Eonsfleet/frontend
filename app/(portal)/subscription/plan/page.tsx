@@ -50,10 +50,12 @@ export default function SubscriptionPlanPage() {
     const currency = current?.currency ?? 'NGN'
 
     const currentPlan = plans.find((plan) => plan.id === current?.plan.id)
+    // Compare plans on the same basis the change request uses: the current plan's per-vehicle price for this cycle.
+    const currentPlanPrice = currentPlan ? planPrice(currentPlan, cycle) : Number(current?.plan.price ?? 0)
 
     const planMutation = useMutation({
         mutationFn: async (plan: SubscriptionPlan) => {
-            const currentPrice = currentPlan ? planPrice(currentPlan, cycle) : Number(current?.plan.price ?? 0)
+            const currentPrice = currentPlanPrice
             const nextPrice = planPrice(plan, cycle)
             if (!current) throw new Error('No active subscription found.')
             if (nextPrice >= currentPrice) return billing.upgradeSubscription(plan.id)
@@ -102,7 +104,7 @@ export default function SubscriptionPlanPage() {
                         </div>
                         <p className="mt-1 text-sm text-slate-500">{current.capabilities.length.toLocaleString()} backend capabilities enabled</p>
                     </div>
-                    <Info label="Vehicles" value={`${current.vehicle_count.toLocaleString()} active`} />
+                    <Info label="Vehicles" value={`${(current.active_vehicle_count ?? current.vehicle_count ?? 0).toLocaleString()} active`} />
                     <Info label="Recurring price" value={<MoneyDisplay value={billing.toMoney(current.plan.price, currency)} />} />
                     <Info label="Next billing" value={current.ends_at ? <BillingDateDisplay date={current.ends_at} /> : 'Not set'} />
                 </section>
@@ -174,7 +176,7 @@ export default function SubscriptionPlanPage() {
                                         variant={isCurrent || custom ? 'outline' : 'default'}
                                         onClick={() => setSelectedPlan(plan)}
                                     >
-                                        {isCurrent ? 'Current plan' : custom ? 'Contact sales' : planPrice(plan, cycle) >= Number(current?.plan.price ?? 0) ? <><Plus className="h-4 w-4" /> Upgrade</> : <><Minus className="h-4 w-4" /> Downgrade</>}
+                                        {isCurrent ? 'Current plan' : custom ? 'Contact sales' : planPrice(plan, cycle) >= currentPlanPrice ? <><Plus className="h-4 w-4" /> Upgrade</> : <><Minus className="h-4 w-4" /> Downgrade</>}
                                     </Button>
                                 </article>
                             )

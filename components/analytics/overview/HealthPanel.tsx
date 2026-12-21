@@ -62,6 +62,7 @@ export function HealthPanel({ filters }: { filters: AnalyticsFilters }) {
             query={query}
             isEmpty={empty}
             emptyText="No vehicles yet, so there is nothing to score."
+            scrollBody
         >
             {data && (
                 <div className="space-y-4">

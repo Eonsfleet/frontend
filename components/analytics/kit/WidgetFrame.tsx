@@ -42,6 +42,7 @@ export function WidgetFrame({
     badge,
     children,
     className,
+    scrollBody,
 }: {
     title: string
     evaluation: Evaluation
@@ -54,6 +55,8 @@ export function WidgetFrame({
     badge?: ReactNode
     children: ReactNode
     className?: string
+    /** Keep the card at the height its parent gives it and scroll the content inside, instead of growing. */
+    scrollBody?: boolean
 }) {
     const unsupported = evaluation.range === 'unsupported'
     const ignored = ignoredNote(evaluation.ignored)
@@ -92,7 +95,7 @@ export function WidgetFrame({
     return (
         <section
             aria-label={title}
-            className={cn('flex flex-col gap-3 rounded-2xl border border-an-border bg-an-surface p-4 sm:p-5', className)}
+            className={cn('flex flex-col gap-3 rounded-2xl border border-an-border bg-an-surface p-4 sm:p-5', scrollBody && 'min-h-0 lg:h-full', className)}
         >
             <header className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -118,7 +121,7 @@ export function WidgetFrame({
                 <p className="rounded-md bg-an-warn-soft px-2.5 py-1.5 text-xs text-an-warn">{ignored}</p>
             )}
 
-            <div className="min-h-[3rem]">{body}</div>
+            <div className={cn('min-h-[3rem]', scrollBody && 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1')}>{body}</div>
 
             {link && !unsupported && (
                 <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-an-border pt-3 text-xs">

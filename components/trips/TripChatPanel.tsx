@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Phone, Video, Send, Check, CheckCheck } from 'lucide-react'
+import { /* Phone, Video, */ Send, Check, CheckCheck } from 'lucide-react'
 import { format } from 'date-fns'
 
 interface Message {
@@ -56,6 +56,7 @@ export function TripChatPanel({
                         <h3 className="font-semibold text-slate-900">Chat with driver</h3>
                     </div>
                 </div>
+                {/* Call and video call are disabled for now.
                 <div className="flex items-center gap-2">
                     <Button size="icon" variant="ghost" className="h-9 w-9 rounded-full hover:bg-blue-50">
                         <Phone className="h-4 w-4 text-blue-600" />
@@ -64,6 +65,7 @@ export function TripChatPanel({
                         <Video className="h-4 w-4 text-blue-600" />
                     </Button>
                 </div>
+                */}
             </div>
 
             {/* Messages */}

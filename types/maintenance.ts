@@ -43,11 +43,11 @@ export interface MaintenanceSchedule {
         service_type: string
         interval_unit?: string
         interval_value?: number
-        due_date: string
+        due_date?: string | null
         description?: string | null
         notes?: string | null
         schedule_date?: string | null
-        expected_odometer?: number | null
+        expected_odometer?: number | string | null
         /** Null for time-based schedules. See types/odometer.ts. */
         mileage?: import('./odometer').ScheduleMileage | null
         status: 'upcoming' | 'pending' | 'active' | 'overdue' | 'completed' | 'cancelled' | string

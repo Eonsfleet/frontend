@@ -26,6 +26,7 @@ import {
   Clock,
   MoreHorizontal,
   Calendar,
+  Gauge,
   Eye,
   RefreshCw,
   ChevronDown,
@@ -50,6 +51,7 @@ import { useMemo, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { MaintenanceScheduleDrawer } from "./MaintenanceScheduleDrawer";
 import { MileageStateBadge, mileageIntervalText } from "./MileageStatus";
+import { formatDistance, kmToUnit } from "@/lib/odometer";
 import {
   Dialog,
   DialogContent,
@@ -72,7 +74,7 @@ interface MaintenanceScheduleTableProps {
   onPageChange?: (page: number) => void;
 }
 
-const getStatusStyles = (status: string, dueDate?: string) => {
+const getStatusStyles = (status: string, dueDate?: string | null) => {
   const isOverdue =
     dueDate && isPast(new Date(dueDate)) && !isToday(new Date(dueDate));
 
@@ -111,7 +113,7 @@ const getStatusStyles = (status: string, dueDate?: string) => {
   }
 };
 
-const getDueDateDisplay = (dueDate?: string) => {
+const getDueDateDisplay = (dueDate?: string | null) => {
   if (!dueDate) return null;
   const date = new Date(dueDate);
   const daysDiff = differenceInDays(date, new Date());
@@ -143,6 +145,62 @@ const getDueDateDisplay = (dueDate?: string) => {
     </span>
   );
 };
+
+/**
+ * A schedule can be due by date, by mileage, or by both. Show whichever the API supplied:
+ * the due date, the mileage target, or the two together; "N/A" only when there is neither.
+ */
+function ScheduleTargetCell({
+  attrs,
+}: {
+  attrs: MaintenanceSchedule["attributes"];
+}) {
+  const dateValue = attrs.schedule_date ?? attrs.due_date;
+  const date = dateValue ? new Date(dateValue) : null;
+  const dateText =
+    date && !Number.isNaN(date.getTime()) ? format(date, "dd MMM yyyy") : null;
+
+  // Mileage target: the server's next-due odometer (km), else the expected odometer. Shown in the org's unit.
+  const unit = attrs.mileage?.interval_display?.unit ?? "km";
+  const targetKm =
+    attrs.mileage?.next_due_km ??
+    (attrs.expected_odometer != null ? Number(attrs.expected_odometer) : null);
+  const mileageText =
+    targetKm != null && Number.isFinite(targetKm)
+      ? formatDistance(kmToUnit(targetKm, unit), unit)
+      : null;
+
+  if (!dateText && !mileageText) {
+    return <span className="text-xs font-bold text-slate-400">N/A</span>;
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      {dateText && (
+        <div className="flex items-center gap-1.5" data-testid="target-date">
+          <Calendar className="h-3 w-3 text-slate-300" />
+          <span className="text-xs font-black text-slate-800 uppercase tracking-tight">
+            {dateText}
+          </span>
+        </div>
+      )}
+      {mileageText && (
+        <div className="flex items-center gap-1.5" data-testid="target-mileage">
+          <Gauge className="h-3 w-3 text-slate-300" />
+          <span
+            className={
+              dateText
+                ? "text-[10px] font-bold text-slate-400 tracking-tight"
+                : "text-xs font-black text-slate-800 uppercase tracking-tight"
+            }
+          >
+            {mileageText}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function MaintenanceScheduleTable({
   data,
@@ -379,28 +437,7 @@ export function MaintenanceScheduleTable({
                         )}
                       </TableCell>
                       <TableCell className="px-6 py-4">
-                        <div className="flex flex-col">
-                          <div className="flex items-center gap-1.5">
-                            <Calendar className="h-3 w-3 text-slate-300" />
-                            <span className="text-xs font-black text-slate-800 uppercase tracking-tight">
-                              {attrs.schedule_date
-                                ? format(
-                                    new Date(attrs.schedule_date),
-                                    "dd MMM yyyy",
-                                  )
-                                : "N/A"}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <div className="h-1.5 w-1.5 rounded-full bg-slate-200" />
-                            <span className="text-[10px] font-bold text-slate-400 tracking-tight">
-                              Target:{" "}
-                              {attrs.expected_odometer
-                                ? `${attrs.expected_odometer.toLocaleString()} KM`
-                                : "N/A"}
-                            </span>
-                          </div>
-                        </div>
+                        <ScheduleTargetCell attrs={attrs} />
                       </TableCell>
                       <TableCell className="px-6 py-4">
                         <div className="flex flex-col gap-1.5">

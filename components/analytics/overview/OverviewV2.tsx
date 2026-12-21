@@ -25,12 +25,21 @@ export function OverviewV2() {
             <FreshnessBar />
 
             <div className="grid gap-4 lg:grid-cols-3">
-                <HealthPanel filters={filters} />
+                {/* The middle column sets the row's height; Health and Alerts match it and scroll inside (stacked on small screens). */}
+                <div className="lg:relative">
+                    <div className="lg:absolute lg:inset-0">
+                        <HealthPanel filters={filters} />
+                    </div>
+                </div>
                 <div className="space-y-4">
                     <FleetStatusTile filters={filters} />
                     <DeviceStatusTile filters={filters} />
                 </div>
-                <AlertsPanel filters={filters} />
+                <div className="lg:relative">
+                    <div className="lg:absolute lg:inset-0">
+                        <AlertsPanel filters={filters} />
+                    </div>
+                </div>
             </div>
 
             <AlarmsPanel filters={filters} />

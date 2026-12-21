@@ -1,16 +1,39 @@
 'use client'
 
 import React from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Plus, Loader2, AlertTriangle, Eye } from 'lucide-react'
-import { getIncidents } from '@/lib/api/incidents'
+import { getIncidentById, getIncidents } from '@/lib/api/incidents'
+import type { Incident, IncidentVehicle } from '@/types/incident'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { format } from 'date-fns'
 import { IncidentDrawer } from './IncidentDrawer'
+
+/**
+ * The vehicle on an incident, from whichever shape the API sent: the full vehicle (detail endpoint),
+ * a `{ data: { id } }` stub, or nothing (the list endpoint currently sends `relationships: []`).
+ * `undefined` means "not sent", `null` means "sent, and there is no vehicle".
+ */
+function vehicleOf(incident: Incident | undefined): IncidentVehicle | { id: string } | null | undefined {
+    const rels = incident?.relationships as Record<string, unknown> | unknown[] | undefined
+    if (!rels || Array.isArray(rels)) return undefined
+    const v = rels.vehicle as IncidentVehicle | { data?: { id?: string | number } | null } | null | undefined
+    if (v === undefined) return undefined
+    if (!v) return null
+    if ('data' in v) return v.data?.id != null ? { id: String(v.data.id) } : null
+    return v as IncidentVehicle
+}
+
+function vehicleLabel(v: IncidentVehicle | { id: string }) {
+    const full = v as IncidentVehicle
+    const plate = full.registration_number
+    const model = [full.make, full.model].filter(Boolean).join(' ')
+    return { title: plate || model || `Vehicle #${v.id}`, subtitle: plate && model ? model : undefined }
+}
 
 export function IncidentList() {
     const router = useRouter()
@@ -27,6 +50,22 @@ export function IncidentList() {
         queryKey: ['incidents', { page }],
         queryFn: () => getIncidents({ page, per_page: 10 }),
     })
+
+    // The list endpoint sends `relationships: []`, so the vehicle comes from each incident's detail.
+    const incidents = data?.data?.incidents ?? []
+    const needDetail = incidents.filter((i) => vehicleOf(i) === undefined)
+    const detailQueries = useQueries({
+        queries: needDetail.map((i) => ({
+            queryKey: ['incident-detail', String(i.id)],
+            queryFn: () => getIncidentById(String(i.id)),
+            staleTime: 5 * 60_000,
+        })),
+    })
+    const detailById = new Map(needDetail.map((i, n) => [String(i.id), detailQueries[n]]))
+
+    // The API sends `lastPage`; older responses `last_page`.
+    const pagination = data?.data?.pagination as unknown as { lastPage?: number; last_page?: number } | undefined
+    const lastPage = Number(pagination?.lastPage ?? pagination?.last_page ?? 1)
 
     const getStatusColor = (status: string) => {
         switch (status) {
@@ -88,7 +127,7 @@ export function IncidentList() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {data?.data?.incidents?.length === 0 ? (
+                                {incidents.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="px-6 py-12 text-center text-slate-500">
                                             <div className="flex flex-col items-center justify-center">
@@ -101,7 +140,7 @@ export function IncidentList() {
                                         </td>
                                     </tr>
                                 ) : (
-                                    data?.data?.incidents?.map((item) => (
+                                    incidents.map((item) => (
                                         <tr
                                             key={item.id}
                                             className="hover:bg-slate-50 transition-colors cursor-pointer"
@@ -116,7 +155,21 @@ export function IncidentList() {
                                                 {item.attributes.type.replace(/_/g, ' ')}
                                             </td>
                                             <td className="px-6 py-4">
-                                                <div className="font-medium text-slate-900">{item.relationships?.vehicle ? ('registration_number' in item.relationships.vehicle ? item.relationships.vehicle.registration_number : (item.relationships.vehicle as any).data?.id ?? 'N/A') : 'General / No Vehicle'}</div>
+                                                {(() => {
+                                                    const q = detailById.get(String(item.id))
+                                                    const v = vehicleOf(item) ?? (q ? vehicleOf(q.data?.data) : undefined)
+                                                    if (v) {
+                                                        const { title, subtitle } = vehicleLabel(v)
+                                                        return (
+                                                            <div className="font-medium text-slate-900">
+                                                                {title}
+                                                                {subtitle && <span className="ml-1.5 text-xs font-normal text-slate-500">{subtitle}</span>}
+                                                            </div>
+                                                        )
+                                                    }
+                                                    if (q?.isLoading) return <div className="h-4 w-24 animate-pulse rounded bg-slate-100" aria-label="Loading vehicle" />
+                                                    return <div className="font-medium text-slate-400">{q?.isError ? 'Vehicle unavailable' : 'No vehicle'}</div>
+                                                })()}
                                                 <div className="text-xs text-slate-500 truncate max-w-[200px]">{item.attributes.description}</div>
                                             </td>
                                             <td className="px-6 py-4">
@@ -181,7 +234,7 @@ export function IncidentList() {
             </CardContent>
 
             {/* Pagination */}
-            {(data?.data?.pagination?.last_page ?? 1) > 1 && (
+            {lastPage > 1 && (
                 <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100">
                     <Button
                         variant="outline"
@@ -193,12 +246,12 @@ export function IncidentList() {
                         Prev
                     </Button>
                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                        Page {page} of {data?.data?.pagination?.last_page}
+                        Page {page} of {lastPage}
                     </span>
                     <Button
                         variant="outline"
                         size="sm"
-                        disabled={page === (data?.data?.pagination?.last_page ?? 1)}
+                        disabled={page >= lastPage}
                         onClick={() => setPage((p) => p + 1)}
                         className="text-[10px] font-black uppercase tracking-widest"
                     >
