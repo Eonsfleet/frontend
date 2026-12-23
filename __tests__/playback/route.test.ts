@@ -11,7 +11,7 @@ function movement(timestamp: string, lat: number, lng: number): PlaybackMovement
     lng,
     speed: 35,
     heading: 90,
-  } as PlaybackMovement
+  } as unknown as PlaybackMovement
 }
 
 describe('playback route helpers', () => {
