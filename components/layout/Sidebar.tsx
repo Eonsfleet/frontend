@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
+  Megaphone,
   Car,
   Users,
   Route,
@@ -229,6 +230,14 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Account",
     items: [
+      {
+        href: "/announcements",
+        label: "Announcements",
+        icon: Megaphone,
+        permission: null,
+        module: null,
+        trialAllowed: true,
+      },
       {
         href: "/subscription",
         label: "Subscription",

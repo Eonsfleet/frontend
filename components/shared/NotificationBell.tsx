@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Bell, Loader2, CheckCheck, BellRing, ExternalLink } from 'lucide-react'
+import { Bell, Loader2, CheckCheck, BellRing, ExternalLink, Megaphone } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -13,6 +13,8 @@ import { toast } from 'sonner'
 import { useNotificationAddress, withLocation } from '@/lib/notificationLocation'
 import { invalidateNotificationInbox } from '@/hooks/useRealtimeNotifications'
 import { resolveNotificationLink } from '@/lib/notificationLink'
+import { announcementHref, getAnnouncementIdFromNotification } from '@/lib/api/announcements'
+import { useRouter } from 'next/navigation'
 
 function getNotificationTitle(notification: api.Notification) {
     const data = notification.attributes.data
@@ -49,6 +51,7 @@ type NotificationBellProps = {
 export function NotificationBell({ showLabel = false }: NotificationBellProps = {}) {
     const queryClient = useQueryClient()
     const [isOpen, setIsOpen] = useState(false)
+    const router = useRouter()
 
     const { data: inboxData, isLoading } = useQuery({
         queryKey: ['notifications', 'inbox'],
@@ -119,22 +122,35 @@ export function NotificationBell({ showLabel = false }: NotificationBellProps = 
                         </div>
                     ) : (
                         <div className="w-full p-2">
-                            {notifications.slice(0, 5).map(n => (
+                            {notifications.slice(0, 5).map(n => {
+                                const isAnnouncement = !!getAnnouncementIdFromNotification(n)
+                                return (
                                 <div
                                     key={n.id}
-                                    className="mb-2 flex cursor-pointer gap-3 rounded-xl border border-slate-100 bg-white p-3 text-sm shadow-sm shadow-slate-200/40 transition hover:border-indigo-100 hover:bg-indigo-50/40"
+                                    data-announcement={isAnnouncement || undefined}
+                                    className={`mb-2 flex cursor-pointer gap-3 rounded-xl border p-3 text-sm shadow-sm transition ${isAnnouncement ? 'border-blue-200 border-l-4 border-l-blue-600 bg-blue-50/40 hover:bg-blue-50/70' : 'border-slate-100 bg-white shadow-slate-200/40 hover:border-indigo-100 hover:bg-indigo-50/40'}`}
                                     onClick={() => {
                                         if (!n.attributes.is_read) markReadMutation.mutate(n.id)
+                                        const announcementId = getAnnouncementIdFromNotification(n)
+                                        if (announcementId) {
+                                            // Announcement pushes carry no content; load it from the authenticated feed.
+                                            router.push(announcementHref(announcementId))
+                                            setIsOpen(false)
+                                            return
+                                        }
                                         const actionUrl = getActionUrl(n)
                                         if (actionUrl) window.location.href = resolveNotificationLink(actionUrl)
                                     }}
                                 >
-                                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                                        <BellRing className="h-4 w-4" />
+                                    <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${isAnnouncement ? 'bg-blue-600 text-white' : 'bg-indigo-50 text-indigo-600'}`}>
+                                        {isAnnouncement ? <Megaphone className="h-4 w-4" /> : <BellRing className="h-4 w-4" />}
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-start justify-between gap-2">
-                                            <p className="line-clamp-1 font-bold leading-tight text-slate-800 capitalize">{getNotificationTitle(n)}</p>
+                                            <div className="min-w-0">
+                                                {isAnnouncement && <span className="mb-1 inline-flex rounded-md border border-blue-100 bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">Announcement</span>}
+                                                <p className={`line-clamp-1 font-bold leading-tight text-slate-800 ${isAnnouncement ? '' : 'capitalize'}`}>{getNotificationTitle(n)}</p>
+                                            </div>
                                             {getActionUrl(n) && <ExternalLink className="mt-0.5 h-3 w-3 shrink-0 text-slate-300" />}
                                         </div>
                                         <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500"><NotificationBody notification={n} /></p>
@@ -142,7 +158,8 @@ export function NotificationBell({ showLabel = false }: NotificationBellProps = 
                                     </div>
                                     {!n.attributes.is_read && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-rose-500" />}
                                 </div>
-                            ))}
+                                )
+                            })}
                         </div>
                     )}
                 </div>

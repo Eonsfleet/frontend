@@ -42,6 +42,7 @@ import {
   CalendarClock,
   Pencil,
   Settings2,
+  Megaphone,
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
@@ -76,6 +77,8 @@ import {
 } from "@/components/ui/select";
 import { invalidateNotificationInbox } from "@/hooks/useRealtimeNotifications";
 import { resolveNotificationLink } from '@/lib/notificationLink'
+import * as announcementApi from "@/lib/api/announcements";
+import { useRouter } from "next/navigation";
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -132,6 +135,8 @@ export default function NotificationsPage() {
   const { hasCapability } = useSubscription();
   const { can } = usePermission();
   const [activeTab, setActiveTab] = useState("inbox");
+  const router = useRouter();
+
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<any>(null);
   const [managingGroup, setManagingGroup] = useState<any>(null);
@@ -440,6 +445,8 @@ export default function NotificationsPage() {
   };
 
   const getIcon = (type: string) => {
+    if (type.toLowerCase().includes("announcement"))
+      return <Megaphone className="w-5 h-5 text-blue-600" />;
     if (type.includes("trip"))
       return <Route className="w-5 h-5 text-indigo-500" />;
     if (type.includes("incident") || type.includes("anomaly"))
@@ -579,13 +586,20 @@ export default function NotificationsPage() {
                 </div>
               ) : (
                 <div className="space-y-2 bg-slate-50/60 p-3">
-                  {notifications.map((notification) => (
+                  {notifications.map((notification) => {
+                    const isAnnouncement =
+                      !!announcementApi.getAnnouncementIdFromNotification(notification);
+                    return (
                     <div
                       key={notification.id}
-                      className={`group flex gap-4 rounded-2xl border p-4 transition-colors ${!notification.attributes.is_read ? "border-indigo-100 bg-white shadow-sm shadow-indigo-100/40" : "border-slate-100 bg-white/80 hover:bg-white"}`}
+                      data-announcement={isAnnouncement || undefined}
+                      className={`group flex cursor-pointer gap-4 rounded-2xl border p-4 transition-colors ${isAnnouncement ? "border-blue-200 border-l-4 border-l-blue-600 bg-blue-50/40 hover:bg-blue-50/70" : !notification.attributes.is_read ? "border-indigo-100 bg-white shadow-sm shadow-indigo-100/40" : "border-slate-100 bg-white/80 hover:bg-white"}`}
                       onClick={() => {
                         if (!notification.attributes.is_read)
                           markReadMutation.mutate(notification.id);
+                        const announcementId =
+                          announcementApi.getAnnouncementIdFromNotification(notification);
+                        if (announcementId) router.push(announcementApi.announcementHref(announcementId));
                       }}
                     >
                       <div className="shrink-0 mt-1">
@@ -594,8 +608,14 @@ export default function NotificationsPage() {
                       <div className="flex-1 min-w-0 text-left">
                         <div className="flex justify-between items-start gap-2">
                           <p
-                            className={`text-sm capitalize ${!notification.attributes.is_read ? "font-black text-slate-900" : "font-semibold text-slate-700"}`}
+                            className={`text-sm ${isAnnouncement ? "" : "capitalize"} ${!notification.attributes.is_read ? "font-black text-slate-900" : "font-semibold text-slate-700"}`}
                           >
+                            {isAnnouncement && (
+                              <Badge variant="outline" className="mr-2 border-blue-100 bg-blue-50 text-blue-700">
+                                <Megaphone className="mr-1 h-3 w-3" />
+                                Announcement
+                              </Badge>
+                            )}
                             {getNotificationTitle(notification)}
                           </p>
                           <span className="text-[11px] text-slate-400 whitespace-nowrap">
@@ -641,7 +661,8 @@ export default function NotificationsPage() {
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                   {/* Infinite scroll sentinel */}
                   <div ref={sentinelRef} className="py-4 flex justify-center">
                     {isFetchingNextPage ? (
@@ -1119,6 +1140,7 @@ export default function NotificationsPage() {
           </TabsContent>
         )}
       </Tabs>
+
 
       <Dialog open={isCreateOpen} onOpenChange={(v) => !v && handleClose()}>
         <DialogContent className="max-w-2xl">

@@ -8,6 +8,7 @@ import { useAuthStore } from '@/store/authStore'
 import { resolveNotificationAddress, withLocation } from '@/lib/notificationLocation'
 import type { RealtimeNotificationPayload } from '@/lib/api/notifications'
 import { resolveNotificationLink } from '@/lib/notificationLink'
+import { announcementHref } from '@/lib/api/announcements'
 
 export const NOTIFICATION_INBOX_KEYS = [
     ['notifications', 'inbox'],
@@ -18,6 +19,13 @@ export function invalidateNotificationInbox(queryClient: ReturnType<typeof useQu
     NOTIFICATION_INBOX_KEYS.forEach((queryKey) => {
         queryClient.invalidateQueries({ queryKey })
     })
+}
+
+/** Announcement notifications carry only an id; send them to the page that loads the content from the feed. */
+export function resolveRealtimeActionUrl(payload: Pick<RealtimeNotificationPayload, 'action_url' | 'data'>): string | null {
+    const id = payload.data?.announcement_id ?? payload.data?.announcementId
+    if (typeof id === 'string' || typeof id === 'number') return announcementHref(id)
+    return payload.action_url ?? null
 }
 
 export function useRealtimeNotifications() {
@@ -36,26 +44,32 @@ export function useRealtimeNotifications() {
 
         const handleNotification = (payload: RealtimeNotificationPayload) => {
             invalidateNotificationInbox(queryClient)
+            const actionUrl = resolveRealtimeActionUrl(payload)
+            if (actionUrl?.startsWith('/announcements/')) {
+                queryClient.invalidateQueries({ queryKey: ['announcements-feed'] })
+                queryClient.invalidateQueries({ queryKey: ['announcement-summary'] })
+            }
 
             const options = (description: string) => ({
                 description,
-                action: payload.action_url
+                action: actionUrl
                     ? {
                         label: 'Open',
                         onClick: () => {
-                            window.location.href = resolveNotificationLink(payload.action_url as string)
+                            window.location.href = resolveNotificationLink(actionUrl as string)
                         },
                     }
                     : undefined,
             })
             const title = payload.title || 'New notification'
-            const toastId = toast(title, options(payload.body))
+            const isAnnouncement = actionUrl?.startsWith('/announcements/') ?? false
+            const toastId = toast(isAnnouncement ? `📢 ${title}` : title, options(payload.body))
 
             // Offline-device alerts (e.g. overspeed) carry the last known fix; resolve it to a street address.
             const source = { ...(payload.data ?? {}), latitude: payload.latitude, longitude: payload.longitude, ...(payload.data ?? {}) }
             resolveNotificationAddress(source)
                 .then((address) => {
-                    if (address) toast(title, { id: toastId, ...options(withLocation(payload.body ?? '', address)) })
+                    if (address) toast(isAnnouncement ? `📢 ${title}` : title, { id: toastId, ...options(withLocation(payload.body ?? '', address)) })
                 })
                 .catch(() => undefined)
         }
