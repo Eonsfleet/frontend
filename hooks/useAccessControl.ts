@@ -1,7 +1,7 @@
 import { useAuthStore } from '@/store/authStore'
 import { useSubscriptionStore } from '@/store/subscriptionStore'
 
-/** Settings routes the owner role cannot access — only available on corporate accounts */
+/** Company settings, hidden from the owner of an individual (one-person) account */
 export const OWNER_RESTRICTED_PATHS = [
     '/settings',          // Organization settings (exact match)
     '/settings/users',
@@ -29,11 +29,15 @@ export function useAccessControl() {
         : user?.attributes.role
 
     const isOwner = role === 'owner'
+    // A company's Owner runs the company; only a one-person account has no company settings.
+    const accountType = useAuthStore(s =>
+        (s.organization ?? s.user?.relationships?.organization)?.attributes?.account_type)
+    const isIndividualOwner = isOwner && accountType === 'individual'
     const isExpiredTrial = subscriptionStatus === 'expired'
     const isActiveTrial = subscriptionStatus === 'trial'
 
     const isOwnerRestricted = (path: string): boolean => {
-        if (!isOwner) return false
+        if (!isIndividualOwner) return false
         return OWNER_RESTRICTED_PATHS.some(p =>
             p === '/settings'
                 ? path === '/settings'
@@ -50,6 +54,7 @@ export function useAccessControl() {
 
     return {
         isOwner,
+        isIndividualOwner,
         isActiveTrial,
         isExpiredTrial,
         isOwnerRestricted,

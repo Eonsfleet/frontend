@@ -1,5 +1,6 @@
 'use client'
 
+import { isAdminRole } from '@/lib/roles'
 import React, { useEffect } from 'react'
 import { RoleGate } from '@/components/shared/RoleGate'
 import Link from 'next/link'
@@ -30,10 +31,10 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
     const { enabled: odometerLedger } = useOdometerLedger()
 
     const { hasCapability } = useSubscription()
-    const { isOwner, isExpiredTrial, isOwnerRestricted } = useAccessControl()
+    const { isIndividualOwner, isExpiredTrial, isOwnerRestricted } = useAccessControl()
 
     const userRole = user?.attributes?.role
-    const isAdmin = Array.isArray(userRole) ? userRole.includes('administrator') : userRole === 'administrator'
+    const isAdmin = isAdminRole(userRole)
 
     // Redirect expired-trial users away from restricted settings sub-pages
     useEffect(() => {
@@ -66,7 +67,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
     ].filter(item => {
         if (!item.show) return false
         if (item.href === '/settings/odometer' && !odometerLedger) return false
-        if (isOwner && !item.ownerAllowed) return false
+        if (isIndividualOwner && !item.ownerAllowed) return false
         if (isExpiredTrial) return item.href === '/profile'
         return true
     })

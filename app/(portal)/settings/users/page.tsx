@@ -1,5 +1,8 @@
 'use client'
 
+import { canManageUser } from '@/lib/roles'
+import { extractApiError } from '@/lib/utils'
+import { useAuthStore } from '@/store/authStore'
 import React, { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -47,6 +50,7 @@ type InviteFormValues = z.infer<typeof inviteSchema>
 
 export default function UserManagementPage() {
     const queryClient = useQueryClient()
+    const viewerRole = useAuthStore(s => s.user?.attributes.role)
     const [search, setSearch] = useState('')
     const [page, setPage] = useState(1)
     const [isInviteOpen, setIsInviteOpen] = useState(false)
@@ -97,7 +101,7 @@ export default function UserManagementPage() {
             toast.success('User permanently removed from directory')
             setConfirmDeleteId(null)
         },
-        onError: () => toast.error('Account removal failed')
+        onError: (err) => toast.error(extractApiError(err, 'Account removal failed'))
     })
 
     const { mutate: resendInvite, isPending: isResending, variables: resendingId } = useMutation({
@@ -305,59 +309,61 @@ export default function UserManagementPage() {
                                                         <span className="ml-1.5 text-xs">Resend invite</span>
                                                     </Button>
                                                 )}
-                                                <Popover
-                                                    open={confirmDeleteId === u.id}
-                                                    onOpenChange={(open) => setConfirmDeleteId(open ? u.id : null)}
-                                                >
-                                                    <PopoverTrigger asChild>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            className="h-8 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
-                                                        >
-                                                            <UserMinus className="w-4 h-4" />
-                                                        </Button>
-                                                    </PopoverTrigger>
-                                                    <PopoverContent align="end" className="w-72 p-4">
-                                                        <div className="space-y-3">
-                                                            <div className="flex items-start gap-3">
-                                                                <div className="w-9 h-9 rounded-full bg-rose-50 flex items-center justify-center shrink-0">
-                                                                    <Trash2 className="w-4 h-4 text-rose-600" />
+                                                {canManageUser(viewerRole, u.attributes.role) && (
+                                                    <Popover
+                                                        open={confirmDeleteId === u.id}
+                                                        onOpenChange={(open) => setConfirmDeleteId(open ? u.id : null)}
+                                                    >
+                                                        <PopoverTrigger asChild>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className="h-8 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                                                            >
+                                                                <UserMinus className="w-4 h-4" />
+                                                            </Button>
+                                                        </PopoverTrigger>
+                                                        <PopoverContent align="end" className="w-72 p-4">
+                                                            <div className="space-y-3">
+                                                                <div className="flex items-start gap-3">
+                                                                    <div className="w-9 h-9 rounded-full bg-rose-50 flex items-center justify-center shrink-0">
+                                                                        <Trash2 className="w-4 h-4 text-rose-600" />
+                                                                    </div>
+                                                                    <div>
+                                                                        <p className="text-sm font-semibold text-slate-900">Delete this user?</p>
+                                                                        <p className="text-xs text-slate-500 mt-0.5">
+                                                                            {u.attributes.full_name} will be permanently removed from the directory. This action cannot be undone.
+                                                                        </p>
+                                                                    </div>
                                                                 </div>
-                                                                <div>
-                                                                    <p className="text-sm font-semibold text-slate-900">Delete this user?</p>
-                                                                    <p className="text-xs text-slate-500 mt-0.5">
-                                                                        {u.attributes.full_name} will be permanently removed from the directory. This action cannot be undone.
-                                                                    </p>
+                                                                <div className="flex justify-end gap-2">
+                                                                    <Button
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        className="h-8"
+                                                                        onClick={() => setConfirmDeleteId(null)}
+                                                                        disabled={isDeleting}
+                                                                    >
+                                                                        No, keep user
+                                                                    </Button>
+                                                                    <Button
+                                                                        size="sm"
+                                                                        className="h-8 bg-rose-600 hover:bg-rose-700 text-white"
+                                                                        onClick={() => deleteUser(u.id)}
+                                                                        disabled={isDeleting}
+                                                                    >
+                                                                        {isDeleting ? (
+                                                                            <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                                                                        ) : (
+                                                                            <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                                                                        )}
+                                                                        Yes, delete
+                                                                    </Button>
                                                                 </div>
                                                             </div>
-                                                            <div className="flex justify-end gap-2">
-                                                                <Button
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    className="h-8"
-                                                                    onClick={() => setConfirmDeleteId(null)}
-                                                                    disabled={isDeleting}
-                                                                >
-                                                                    No, keep user
-                                                                </Button>
-                                                                <Button
-                                                                    size="sm"
-                                                                    className="h-8 bg-rose-600 hover:bg-rose-700 text-white"
-                                                                    onClick={() => deleteUser(u.id)}
-                                                                    disabled={isDeleting}
-                                                                >
-                                                                    {isDeleting ? (
-                                                                        <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                                                                    ) : (
-                                                                        <Trash2 className="w-3.5 h-3.5 mr-1.5" />
-                                                                    )}
-                                                                    Yes, delete
-                                                                </Button>
-                                                            </div>
-                                                        </div>
-                                                    </PopoverContent>
-                                                </Popover>
+                                                        </PopoverContent>
+                                                    </Popover>
+                                                )}
                                             </td>
                                         </tr>
                                     ))

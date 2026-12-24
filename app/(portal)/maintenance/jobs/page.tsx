@@ -1,5 +1,6 @@
 'use client'
 
+import { isAdminRole } from '@/lib/roles'
 import React, { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { uploadFile } from '@/lib/api/documents'
@@ -197,7 +198,7 @@ export default function MaintenanceJobBoardPage() {
                             <span className="text-lg font-black text-emerald-600 tracking-tighter">{stats.compliance_rate || 0}%</span>
                         </div>
                     </div>
-                    {(role === 'fleet_manager' || role === 'administrator') && (
+                    {(role === 'fleet_manager' || isAdminRole(role)) && (
                         <Button
                             variant="outline"
                             className="bg-white hover:bg-slate-50 border-slate-200 shadow-sm px-6 h-12 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] transition-all"
