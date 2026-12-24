@@ -115,7 +115,7 @@ export default function VendorDirectoryPage() {
 
   return (
     <RoleGate
-      allowedRoles={["administrator", "fleet_manager", "dispatcher"]}
+      allowedRoles={["owner", "administrator", "fleet_manager", "dispatcher"]}
       fallbackMessage="Vendor management is restricted."
     >
       <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">

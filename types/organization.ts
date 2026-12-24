@@ -2,6 +2,7 @@ export interface Organization {
     id: number | string
     attributes: {
         name: string
+        account_type?: 'individual' | 'corporate'
         email?: string
         fleet_size?: number
         industry?: string

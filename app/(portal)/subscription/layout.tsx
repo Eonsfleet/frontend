@@ -18,7 +18,7 @@ export default function SubscriptionLayout({ children }: { children: React.React
 
     return (
         <RoleGate
-            allowedRoles={['administrator', 'finance']}
+            allowedRoles={['owner', 'administrator', 'finance']}
             fallbackMessage="Subscription and billing details are restricted to designated Organization Administrators and Finance managers."
         >
             <div className="min-h-full bg-slate-50">

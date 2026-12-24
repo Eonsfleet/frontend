@@ -1,5 +1,6 @@
 'use client'
 
+import { isAdminRole } from '@/lib/roles'
 import React, { useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -63,7 +64,7 @@ export default function OrganizationSettingsPage() {
     }
 
     const userRole = user?.attributes?.role
-    const isAdmin = Array.isArray(userRole) ? userRole.includes('administrator') : userRole === 'administrator'
+    const isAdmin = isAdminRole(userRole)
 
     const { data: orgData, isLoading, isError, refetch } = useQuery({
         queryKey: ['settings-organization', currentOrg?.id],

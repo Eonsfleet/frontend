@@ -1,5 +1,6 @@
 'use client'
 
+import { isAdminRole } from '@/lib/roles'
 import React from 'react'
 import { Button } from '@/components/ui/button'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -72,7 +73,7 @@ export function JobWorkflowActions({ jobId, currentStatus, estimatedCost }: JobW
     })
 
     const renderActions = () => {
-        const isManager = role === 'fleet_manager' || role === 'administrator'
+        const isManager = role === 'fleet_manager' || isAdminRole(role)
         const isFinance = role === 'finance'
         const isWorkshop = role === 'vendor' || role === 'mechanic'
 
