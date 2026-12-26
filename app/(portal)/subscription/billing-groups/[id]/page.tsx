@@ -38,7 +38,7 @@ function ScheduleRemovalDialog({
     onClose: () => void
 }) {
     const queryClient = useQueryClient()
-    const { isOwner } = useAccessControl() // organisation owners get full self-service, including immediate removal
+    const { isAdmin } = useAccessControl() // administrators get full self-service, including immediate removal
     const [mode, setMode] = useState<'schedule' | 'immediate'>('schedule')
     const [effectiveDate, setEffectiveDate] = useState(asset?.billingEnd ?? '')
     const [reason, setReason] = useState('')
@@ -99,7 +99,7 @@ function ScheduleRemovalDialog({
                             placeholder="e.g. Vehicle decommissioned"
                         />
                     </div>
-                    {isOwner && (
+                    {isAdmin && (
                         <button
                             type="button"
                             className="text-xs font-medium text-slate-400 underline-offset-2 hover:text-rose-600 hover:underline"

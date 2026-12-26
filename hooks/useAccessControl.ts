@@ -1,7 +1,8 @@
+import { isAdminRole } from '@/lib/roles'
 import { useAuthStore } from '@/store/authStore'
 import { useSubscriptionStore } from '@/store/subscriptionStore'
 
-/** Company settings, hidden from the owner of an individual (one-person) account */
+/** Company settings, hidden on an individual (one-person) account */
 export const OWNER_RESTRICTED_PATHS = [
     '/settings',          // Organization settings (exact match)
     '/settings/users',
@@ -28,11 +29,11 @@ export function useAccessControl() {
         ? user?.attributes.role[0]
         : user?.attributes.role
 
-    const isOwner = role === 'owner'
-    // A company's Owner runs the company; only a one-person account has no company settings.
+    const isAdmin = isAdminRole(role)
+    // Individual accounts are told apart by account type, not by role.
     const accountType = useAuthStore(s =>
         (s.organization ?? s.user?.relationships?.organization)?.attributes?.account_type)
-    const isIndividualOwner = isOwner && accountType === 'individual'
+    const isIndividualOwner = isAdmin && accountType === 'individual'
     const isExpiredTrial = subscriptionStatus === 'expired'
     const isActiveTrial = subscriptionStatus === 'trial'
 
@@ -53,7 +54,7 @@ export function useAccessControl() {
     }
 
     return {
-        isOwner,
+        isAdmin,
         isIndividualOwner,
         isActiveTrial,
         isExpiredTrial,
