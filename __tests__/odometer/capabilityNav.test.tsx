@@ -17,7 +17,7 @@ vi.mock('@/components/shared/NotificationBell', () => ({ NotificationBell: () =>
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ can: () => true }) }))
 vi.mock('@/hooks/useSubscription', () => ({ useSubscription: () => ({ hasCapability: () => true }) }))
 vi.mock('@/hooks/useAccessControl', () => ({
-    useAccessControl: () => ({ isExpiredTrial: false, isOwner: false, isOwnerRestricted: () => false }),
+    useAccessControl: () => ({ isExpiredTrial: false, isAdmin: false, isOwnerRestricted: () => false }),
     TRIAL_EXPIRED_ALLOWED_PATHS: [],
 }))
 vi.mock('@/lib/api/notifications', () => ({ getInbox: vi.fn().mockResolvedValue({ data: { notifications: [] } }) }))

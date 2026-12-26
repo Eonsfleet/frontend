@@ -1,6 +1,6 @@
 'use client'
 
-import { canManageUser } from '@/lib/roles'
+import { canRemoveUser } from '@/lib/roles'
 import { extractApiError } from '@/lib/utils'
 import { useAuthStore } from '@/store/authStore'
 import React, { useState } from 'react'
@@ -51,6 +51,7 @@ type InviteFormValues = z.infer<typeof inviteSchema>
 export default function UserManagementPage() {
     const queryClient = useQueryClient()
     const viewerRole = useAuthStore(s => s.user?.attributes.role)
+    const viewerId = useAuthStore(s => s.user?.id)
     const [search, setSearch] = useState('')
     const [page, setPage] = useState(1)
     const [isInviteOpen, setIsInviteOpen] = useState(false)
@@ -309,7 +310,7 @@ export default function UserManagementPage() {
                                                         <span className="ml-1.5 text-xs">Resend invite</span>
                                                     </Button>
                                                 )}
-                                                {canManageUser(viewerRole, u.attributes.role) && (
+                                                {canRemoveUser({ id: viewerId, role: viewerRole }, { id: u.id, role: u.attributes.role }) && (
                                                     <Popover
                                                         open={confirmDeleteId === u.id}
                                                         onOpenChange={(open) => setConfirmDeleteId(open ? u.id : null)}
