@@ -44,7 +44,7 @@ export interface VerifyOtpResponse {
 export const verifyOtp = async (data: {
   email: string;
   code: string;
-  type?: "password_reset" | "registration";
+  type?: "password_reset" | "register";
 }): Promise<VerifyOtpResponse> => {
   const response = await apiClient.post("/auth/otp/verify", data);
   return response.data;

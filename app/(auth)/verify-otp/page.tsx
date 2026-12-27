@@ -3,7 +3,8 @@ import { useState, Suspense } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { verifyOtp } from "@/lib/api/auth";
+import { requestPasswordReset, verifyOtp } from "@/lib/api/auth";
+import { useLinkFragment } from "@/hooks/useLinkFragment";
 import { extractApiError } from "@/lib/utils";
 import Link from "next/link";
 import {
@@ -15,7 +16,10 @@ import {
 function VerifyOtpContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const email = searchParams.get("email") || "";
+  // New accounts arrive from the public sign-up form with their own kind of code.
+  const isSignup = searchParams.get("flow") === "register";
+  const fragment = useLinkFragment();
+  const email = (isSignup ? fragment.get("email") : searchParams.get("email")) || "";
 
   const [otp, setOtp] = useState("");
 
@@ -23,13 +27,22 @@ function VerifyOtpContent() {
     mutationFn: verifyOtp,
     onSuccess: (data) => {
       toast.success(data.message || "OTP Verified");
+      const values = `email=${encodeURIComponent(email)}&token=${encodeURIComponent(data.data.token)}`;
       router.push(
-        `/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(data.data.token)}`,
+        isSignup ? `/reset-password?flow=register#${values}` : `/reset-password?${values}`,
       );
     },
     onError: (err: any) => {
       const msg = extractApiError(err, "Invalid OTP code");
       toast.error(msg);
+    },
+  });
+
+  const { mutate: resend, isPending: isResending } = useMutation({
+    mutationFn: requestPasswordReset,
+    onSuccess: () => toast.success("We sent you a new code"),
+    onError: (err: any) => {
+      toast.error(extractApiError(err, "We couldn't send a new code"));
     },
   });
 
@@ -40,10 +53,10 @@ function VerifyOtpContent() {
       return;
     }
     if (!email) {
-      toast.error("Missing email address, please restart the recovery process");
+      toast.error("We don't have your email address. Use Forgot password to get a new code.");
       return;
     }
-    mutate({ email, code: otp, type: "password_reset" });
+    mutate({ email, code: otp, type: isSignup ? "register" : "password_reset" });
   };
 
   return (
@@ -54,7 +67,7 @@ function VerifyOtpContent() {
         </div>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Verify Code
+            {isSignup ? "Verify your email" : "Verify Code"}
           </h1>
           <p className="text-slate-500 text-sm mt-2">
             We sent a 6-digit verification code to{" "}
@@ -95,12 +108,23 @@ function VerifyOtpContent() {
 
         <p className="text-sm text-slate-500">
           Didn't receive the code?{" "}
-          <Link
-            href="/forgot-password"
-            className="font-medium text-blue-600 hover:text-blue-500"
-          >
-            Resend
-          </Link>
+          {isSignup && email ? (
+            <button
+              type="button"
+              onClick={() => resend({ email, type: "register" })}
+              disabled={isResending}
+              className="font-medium text-blue-600 hover:text-blue-500 disabled:opacity-50"
+            >
+              Resend
+            </button>
+          ) : (
+            <Link
+              href="/forgot-password"
+              className="font-medium text-blue-600 hover:text-blue-500"
+            >
+              Resend
+            </Link>
+          )}
         </p>
       </div>
     </div>
