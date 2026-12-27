@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const redirect = vi.fn()
 vi.mock('next/navigation', () => ({ redirect }))
 
-describe('billing groups section', () => {
+describe.each(['billing-groups', 'poc'])('%s section', (section) => {
     beforeEach(() => {
         vi.resetModules()
         redirect.mockClear()
@@ -11,7 +11,7 @@ describe('billing groups section', () => {
 
     const open = async (mocks: boolean) => {
         vi.doMock('@/lib/config', () => ({ BILLING_MOCKS_ENABLED: mocks }))
-        const { default: Layout } = await import('@/app/(portal)/subscription/billing-groups/layout')
+        const { default: Layout } = await import(`../../app/(portal)/subscription/${section}/layout.tsx`)
         Layout({ children: null })
     }
 
