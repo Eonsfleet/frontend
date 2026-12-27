@@ -105,11 +105,12 @@ export function PaymentStatusBadge({ status, className }: { status: PaymentStatu
     return <TextBadge label={cfg.label} tone={cfg.tone} className={className} />
 }
 
-const BILLING_CYCLE_LABEL: Record<'MONTHLY' | 'ANNUAL', string> = {
+const BILLING_CYCLE_LABEL: Record<'MONTHLY' | 'QUARTERLY' | 'ANNUAL', string> = {
     MONTHLY: 'Monthly',
+    QUARTERLY: 'Quarterly',
     ANNUAL: 'Annual',
 }
 
-export function BillingCycleBadge({ cycle, className }: { cycle: 'MONTHLY' | 'ANNUAL'; className?: string }) {
+export function BillingCycleBadge({ cycle, className }: { cycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL'; className?: string }) {
     return <TextBadge label={BILLING_CYCLE_LABEL[cycle]} tone="slate" className={className} />
 }

@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import { useAuthStore } from '@/store/authStore'
 import { useSubscriptionStore } from '@/store/subscriptionStore'
 import { getOrganizationSubscription } from '@/lib/api/billing'
+import { capabilitiesFrom, getEntitlements } from '@/lib/api/entitlements'
 import { STALE_TIME_STATIC } from '@/lib/config'
 import { TRIAL_EXPIRED_ALLOWED_PATHS } from '@/hooks/useAccessControl'
 import AppShell from '@/components/layout/AppShell'
@@ -46,19 +47,28 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         staleTime: STALE_TIME_STATIC,
     })
 
+    // What the backend will allow, once feature rules apply to this organisation.
+    const { data: entitlements } = useQuery({
+        queryKey: ['entitlements'],
+        queryFn: getEntitlements,
+        enabled: !!token,
+        staleTime: STALE_TIME_STATIC,
+        retry: false,
+    })
+
     useEffect(() => {
         if (sub) {
             setSubscription(
                 sub.plan?.tier ?? null,
                 sub.plan?.name ?? null,
-                sub.capabilities,
+                entitlements?.enforced ? capabilitiesFrom(entitlements.features) : sub.capabilities,
                 sub.dunning_stage ?? null,
                 sub.status ?? null
             )
         } else if (sub === null) {
             setSubscription(null, null, [], null, null)
         }
-    }, [sub, setSubscription])
+    }, [sub, entitlements, setSubscription])
 
     if (!mounted || !_hasHydrated) return null
     if (!token) return null

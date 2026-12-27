@@ -229,14 +229,14 @@ export const importEligibleAssets = async (file: File): Promise<ImportAssetsResu
 
 export const previewBillingGroup = async (input: {
     assetIds: number[]
-    billingCycle: 'MONTHLY' | 'ANNUAL'
+    billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL'
     billingStart: string
 }): Promise<BillingPreview> => {
     const unitPriceAmount = 5000
     const subtotal = unitPriceAmount * input.assetIds.length
     const start = new Date(input.billingStart)
     const nextRenewal = new Date(start)
-    nextRenewal.setMonth(nextRenewal.getMonth() + (input.billingCycle === 'ANNUAL' ? 12 : 1))
+    nextRenewal.setMonth(nextRenewal.getMonth() + { MONTHLY: 1, QUARTERLY: 3, ANNUAL: 12 }[input.billingCycle])
 
     return delay({
         assetCount: input.assetIds.length,
@@ -261,7 +261,7 @@ export interface CreateBillingGroupResult {
 export const createBillingGroup = async (input: {
     assetIds: number[]
     plan: string
-    billingCycle: 'MONTHLY' | 'ANNUAL'
+    billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL'
     billingStart: string
 }): Promise<CreateBillingGroupResult> => {
     const preview = await previewBillingGroup(input)
@@ -471,7 +471,7 @@ export const getPocAssets = async (): Promise<PocAsset[]> => {
 
 export interface ConvertPocInput {
     planId: string
-    billingCycle: 'MONTHLY' | 'ANNUAL'
+    billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL'
     assetIds: number[]
 }
 
