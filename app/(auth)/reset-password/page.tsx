@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
 import { resetPassword } from "@/lib/api/auth";
+import { useLinkFragment } from "@/hooks/useLinkFragment";
 import { extractApiError } from "@/lib/utils";
 
 const schema = z
@@ -25,8 +26,11 @@ type ResetPasswordForm = z.infer<typeof schema>;
 function ResetPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const email = searchParams.get("email") || "";
-  const token = searchParams.get("token") || "";
+  const isSignup = searchParams.get("flow") === "register";
+  const fragment = useLinkFragment();
+  const values = isSignup ? fragment : searchParams;
+  const email = values.get("email") || "";
+  const token = values.get("token") || "";
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -42,7 +46,7 @@ function ResetPasswordContent() {
   const { mutate, isPending } = useMutation({
     mutationFn: resetPassword,
     onSuccess: (data) => {
-      toast.success(data.message || "Password reset successfully");
+      toast.success(data.message || "Password saved. You can now sign in.");
       router.push("/login");
     },
     onError: (err: any) => {
@@ -73,10 +77,12 @@ function ResetPasswordContent() {
         </div>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Create New Password
+            {isSignup ? "Set your password" : "Create New Password"}
           </h1>
           <p className="text-slate-500 text-sm mt-2">
-            Your new password must be different from previous used passwords.
+            {isSignup
+              ? "Your email is verified. Choose a password to sign in with."
+              : "Your new password must be different from previous used passwords."}
           </p>
         </div>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-left">
