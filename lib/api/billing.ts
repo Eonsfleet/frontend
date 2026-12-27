@@ -9,7 +9,7 @@ export interface OrganizationSubscription {
     dunning_stage: DunningStage
     /** The backend's payment_state, e.g. "current". Separate from the subscription status. */
     payment_state: string | null
-    billing_cycle: 'monthly' | 'yearly'
+    billing_cycle: 'monthly' | 'quarterly' | 'yearly'
     plan: { id: number; name: string; tier: PlanTier; price: number }
     capabilities: Capability[]
     vehicle_limit: number | null
@@ -41,7 +41,7 @@ export interface SubscriptionApiResponse {
             status: 'active' | 'trial' | 'grace' | 'restricted' | 'suspended' | 'expired'
             subscription_type?: string | null
             payment_state?: string | null
-            billing_cycle?: 'monthly' | 'yearly' | null
+            billing_cycle?: 'monthly' | 'quarterly' | 'yearly' | null
             price?: number | string | null
             next_billing_date?: string | null
             trial_ends_at?: string | null
@@ -65,7 +65,7 @@ export interface SubscriptionApiResponse {
                 currency?: string | null
             }
         }
-        billing_cycle?: 'monthly' | 'yearly'
+        billing_cycle?: 'monthly' | 'quarterly' | 'yearly'
     }
 }
 
@@ -75,6 +75,7 @@ export const toMoney = (amount: number | string | null | undefined, currency = '
 })
 
 export const normalizeBillingCycle = (cycle?: string | null): BillingCycle => {
+    if (cycle === 'quarterly' || cycle === 'QUARTERLY') return 'QUARTERLY'
     return cycle === 'yearly' || cycle === 'annual' || cycle === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY'
 }
 
@@ -208,6 +209,7 @@ export interface SubscriptionPlan {
          * columns exist in the database but are not exposed on this endpoint.
          */
         vehicle_price_monthly?: number
+        vehicle_price_quarterly?: number | null
         vehicle_price_yearly?: number
         has_custom_pricing?: boolean
         vehicle_limit: number | null
@@ -282,7 +284,7 @@ export const downloadInvoicePdf = async (invoiceId: string | number): Promise<Bl
 export interface ChangePlanPayload {
     subscription_id: number
     plan_id: number
-    billing_cycle: 'monthly' | 'yearly'
+    billing_cycle: 'monthly' | 'quarterly' | 'yearly'
     redirect_url: string
 }
 
@@ -401,7 +403,7 @@ export interface AssetSubscription {
     id: number
     subscribable_type: 'Vehicle' | 'Device' | string
     subscribable_id: number
-    billing_cycle: 'monthly' | 'yearly'
+    billing_cycle: 'monthly' | 'quarterly' | 'yearly'
     price_kobo: number
     price_naira: number
     currency: string
@@ -462,7 +464,7 @@ export const cancelAssetSubscription = async (id: number): Promise<AssetSubscrip
 export interface InitializeSubscriptionPayload {
     organization_id: number | string
     plan_id: number
-    billing_cycle: 'monthly' | 'yearly'
+    billing_cycle: 'monthly' | 'quarterly' | 'yearly'
     redirect_url: string
     addon_id?: number[]
 }

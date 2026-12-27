@@ -154,7 +154,7 @@ export default function BillingGroupDetailPage() {
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight text-slate-900">{group.name}</h1>
                     <p className="mt-1 text-sm text-slate-500">
-                        {group.plan} &middot; {group.billingCycle === 'MONTHLY' ? 'Monthly' : 'Annual'} billing
+                        {group.plan} &middot; {{ MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUAL: 'Annual' }[group.billingCycle]} billing
                     </p>
                 </div>
                 <div className="flex items-center gap-3">

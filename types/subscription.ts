@@ -21,7 +21,7 @@ export type PocStatus =
     | 'CONVERTED'
     | 'CANCELLED'
 
-export type BillingCycle = 'MONTHLY' | 'ANNUAL'
+export type BillingCycle = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL'
 
 export type BillingGroupStatus =
     | 'PENDING'

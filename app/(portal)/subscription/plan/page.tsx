@@ -15,12 +15,8 @@ import * as billing from '@/lib/api/billing'
 import type { SubscriptionPlan } from '@/lib/api/billing'
 
 /** Plan prices arrive in Naira major units — see SubscriptionPlan.attributes. */
-function planPrice(plan: SubscriptionPlan, cycle: 'monthly' | 'yearly') {
-    return Number(
-        (cycle === 'yearly'
-            ? plan.attributes.vehicle_price_yearly
-            : plan.attributes.vehicle_price_monthly) ?? 0
-    )
+function planPrice(plan: SubscriptionPlan, cycle: 'monthly' | 'quarterly' | 'yearly') {
+    return Number(plan.attributes[`vehicle_price_${cycle}`] ?? 0)
 }
 
 function planFeatures(plan: SubscriptionPlan) {
@@ -149,6 +145,7 @@ export default function SubscriptionPlanPage() {
                                         ) : (
                                             <>
                                                 <p className="text-2xl font-semibold text-slate-950"><MoneyDisplay value={billing.toMoney(monthly, currency)} /> <span className="text-sm font-normal text-slate-500">/ vehicle monthly</span></p>
+                                                {planPrice(plan, 'quarterly') > 0 && <p className="text-sm text-slate-500"><MoneyDisplay value={billing.toMoney(planPrice(plan, 'quarterly'), currency)} /> / vehicle quarterly</p>}
                                                 <p className="text-sm text-slate-500"><MoneyDisplay value={billing.toMoney(yearly, currency)} /> / vehicle yearly</p>
                                             </>
                                         )}
