@@ -4,6 +4,11 @@ import type { DunningStage, PlanTier, Capability } from '@/store/subscriptionSto
 import type { BillingCycle, InvoiceStatus, Money, PaymentStatus, SubscriptionStatus } from '@/types/subscription'
 
 export interface OrganizationSubscription {
+    /** Vehicle places bought; 0 until something is paid for. */
+    paid_capacity?: number
+    price_basis?: 'per_vehicle' | 'flat' | null
+    /** What is billed each cycle, including tax, in Naira. */
+    recurring_prices?: { billing_cycle: string; currency: string; amount: number }[]
     id: number
     status: 'active' | 'trial' | 'grace' | 'restricted' | 'suspended' | 'expired'
     dunning_stage: DunningStage
@@ -35,6 +40,9 @@ export interface SubscriptionApiResponse {
     data: {
         id: number
         attributes: {
+            paid_capacity?: number
+            price_basis?: 'per_vehicle' | 'flat' | null
+            recurring_prices?: { billing_cycle: string; currency: string; amount: number }[]
             started_at: string
             ended_at: string | null
             organization_id: number
@@ -182,6 +190,9 @@ export const getOrganizationSubscription = async (): Promise<OrganizationSubscri
             price: Number(rawData.attributes.price ?? 0),
         },
         capabilities,
+        paid_capacity: Number(rawData.attributes.paid_capacity ?? 0),
+        price_basis: rawData.attributes.price_basis ?? null,
+        recurring_prices: rawData.attributes.recurring_prices ?? [],
         vehicle_limit: rawData.relationships.plan.vehicle_limit ?? null,
         user_limit: rawData.relationships.plan.user_limit ?? null,
         admin_limit: rawData.relationships.plan.admin_limit ?? null,

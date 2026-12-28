@@ -8,7 +8,7 @@ export default function TrialEndedPage() {
         <p className="text-sm text-slate-500">
           You have not been charged. Your records are still here. Choose a plan to carry on.
         </p>
-        <Link href="/subscription" className="flex h-11 w-full items-center justify-center rounded-md bg-blue-600 text-sm font-medium text-white hover:bg-blue-700">
+        <Link href="/checkout" className="flex h-11 w-full items-center justify-center rounded-md bg-blue-600 text-sm font-medium text-white hover:bg-blue-700">
           Choose a plan
         </Link>
       </div>

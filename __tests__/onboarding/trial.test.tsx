@@ -15,9 +15,9 @@ describe("free trial", () => {
 
   it("offers a way to subscribe while the trial runs and after it ends", () => {
     render(<TrialBanner endsAt={new Date(Date.now() + 3 * 86400000).toISOString()} />);
-    expect(screen.getByRole("link", { name: "Subscribe" })).toHaveAttribute("href", "/subscription");
+    expect(screen.getByRole("link", { name: "Subscribe" })).toHaveAttribute("href", "/checkout");
 
     render(<TrialEndedPage />);
-    expect(screen.getByRole("link", { name: "Choose a plan" })).toHaveAttribute("href", "/subscription");
+    expect(screen.getByRole("link", { name: "Choose a plan" })).toHaveAttribute("href", "/checkout");
   });
 });

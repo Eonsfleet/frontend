@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { getOnboarding } from '@/lib/api/onboarding'
 import {
     ArrowRight,
     CalendarClock,
@@ -27,6 +28,8 @@ import * as billing from '@/lib/api/billing'
 import { cn } from '@/lib/utils'
 
 export default function SubscriptionOverviewPage() {
+    // Present only while nothing has become a paid, active plan.
+    const trial = useQuery({ queryKey: ['onboarding'], queryFn: getOnboarding }).data?.trial
     const subscriptionQuery = useQuery({
         queryKey: ['org-subscription'],
         queryFn: billing.getOrganizationSubscription,
@@ -78,11 +81,29 @@ export default function SubscriptionOverviewPage() {
     const status = billing.normalizeSubscriptionStatus(subscription?.status)
     const vehicleLimit = subscription?.vehicle_limit ?? null
     const vehicleCount = subscription?.registered_vehicle_count ?? subscription?.vehicle_count ?? 0
-    const vehicleUsage = vehicleLimit && vehicleLimit > 0 ? Math.min(100, Math.round((vehicleCount / vehicleLimit) * 100)) : 0
+    const limit = subscription?.paid_capacity || vehicleLimit
+    const vehicleUsage = limit && limit > 0 ? Math.min(100, Math.round((vehicleCount / limit) * 100)) : 0
     const capabilities = subscription?.capabilities ?? []
+    const paidPlaces = subscription?.paid_capacity ?? 0
+    // One cycle gives one figure; a mix of cycles has no single total.
+    const recurring = subscription?.recurring_prices?.length === 1 ? subscription.recurring_prices[0] : null
 
     return (
         <div className="space-y-5">
+            {trial && (
+                <section role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-5 text-sm text-blue-900">
+                    <p>
+                        {trial.scheduled
+                            ? 'Your plan is paid for and starts when your free trial ends.'
+                            : trial.active
+                                ? 'You are on a free trial. Nothing has been bought, and nothing is charged or renewed when it ends.'
+                                : 'Your free trial has ended. Nothing was charged. Choose a plan to carry on.'}
+                    </p>
+                    {!trial.scheduled && (
+                        <Button asChild className="h-9"><Link href="/checkout">Choose a plan</Link></Button>
+                    )}
+                </section>
+            )}
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                     <div className="max-w-3xl">
@@ -119,8 +140,10 @@ export default function SubscriptionOverviewPage() {
                                     </div>
                                 </div>
                                 <div className="lg:text-right">
-                                    <MoneyDisplay value={billing.toMoney(subscription.plan.price, subscription.currency)} className="text-3xl font-semibold tracking-tight text-slate-950" />
-                                    <p className="mt-1 text-sm text-slate-500">recurring plan price</p>
+                                    <MoneyDisplay value={billing.toMoney(recurring?.amount ?? subscription.plan.price, subscription.currency)} className="text-3xl font-semibold tracking-tight text-slate-950" />
+                                    <p className="mt-1 text-sm text-slate-500">
+                                        {recurring ? 'billed each cycle, VAT included' : subscription.price_basis === 'per_vehicle' ? 'per vehicle, before VAT' : 'recurring plan price'}
+                                    </p>
                                 </div>
                             </div>
                         ) : (
@@ -140,7 +163,7 @@ export default function SubscriptionOverviewPage() {
                         <p className="text-sm font-medium text-slate-500">Billable vehicles</p>
                         <div className="mt-2 flex items-end justify-between gap-3">
                             <p className="text-3xl font-semibold tracking-tight text-slate-950">{vehicleCount.toLocaleString()}</p>
-                            <p className="text-sm font-medium text-slate-500">{vehicleLimit ? `${vehicleLimit.toLocaleString()} limit` : 'No fixed limit'}</p>
+                            <p className="text-sm font-medium text-slate-500">{paidPlaces ? `${paidPlaces.toLocaleString()} paid for` : vehicleLimit ? `${vehicleLimit.toLocaleString()} limit` : 'No fixed limit'}</p>
                         </div>
                         <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
                             <span className="block h-full rounded-full bg-blue-600" style={{ width: `${vehicleLimit ? vehicleUsage : vehicleCount > 0 ? 100 : 0}%` }} />
@@ -155,7 +178,7 @@ export default function SubscriptionOverviewPage() {
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <Metric icon={Wallet} label="Outstanding balance" value={<MoneyDisplay value={billing.toMoney(outstanding, currency)} />} caption={outstanding > 0 ? 'Unpaid invoice total' : 'No unpaid balance'} tone="bg-amber-50 text-amber-700" />
                 <Metric icon={Receipt} label="Recent payments" value={<MoneyDisplay value={billing.toMoney(paidTotal, currency)} />} caption={`${transactions.length.toLocaleString()} latest transactions loaded`} tone="bg-emerald-50 text-emerald-700" />
-                <Metric icon={CalendarClock} label="Started" value={subscription?.starts_at ? <BillingDateDisplay date={subscription.starts_at} /> : 'Not active'} caption={subscription?.ends_at ? <>Renews <BillingDateDisplay date={subscription.ends_at} /></> : 'Awaiting renewal date'} tone="bg-blue-50 text-blue-700" />
+                <Metric icon={CalendarClock} label="Started" value={subscription?.starts_at ? <BillingDateDisplay date={subscription.starts_at} /> : 'Not active'} caption={trial ? 'Free trial: nothing renews' : subscription?.ends_at ? <>Renews <BillingDateDisplay date={subscription.ends_at} /></> : 'Awaiting renewal date'} tone="bg-blue-50 text-blue-700" />
             </div>
 
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.95fr_1.05fr]">

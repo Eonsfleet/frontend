@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -153,6 +154,7 @@ export default function OnboardingPage() {
             <button type="button" disabled={trial.isPending} onClick={() => trial.mutate()} className={BUTTON}>
               {trial.isPending ? "Starting..." : "Start free trial"}
             </button>
+            <Link href="/checkout" className="block text-sm font-medium text-blue-600">Or buy a plan now</Link>
           </div>
         )}
       </div>

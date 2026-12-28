@@ -10,6 +10,8 @@ export interface Onboarding {
     ends_at: string;
     active: boolean;
     vehicle_limit: number | null;
+    /** A plan is paid for and starts when the trial ends. */
+    scheduled?: boolean;
   } | null;
 }
 

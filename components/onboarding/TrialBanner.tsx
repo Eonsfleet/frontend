@@ -14,7 +14,7 @@ export function timeLeft(endsAt: string, now: number): string {
   return part(minutes, "minute");
 }
 
-export default function TrialBanner({ endsAt }: { endsAt: string }) {
+export default function TrialBanner({ endsAt, scheduled = false }: { endsAt: string; scheduled?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -29,9 +29,13 @@ export default function TrialBanner({ endsAt }: { endsAt: string }) {
       <span>
         <strong>{timeLeft(endsAt, now)}</strong> left on your free trial. It ends {ends}.
       </span>
-      <Link href="/subscription" className="font-semibold underline underline-offset-2">
-        Subscribe
-      </Link>
+      {scheduled ? (
+        <span>Your paid plan starts then.</span>
+      ) : (
+        <Link href="/checkout" className="font-semibold underline underline-offset-2">
+          Subscribe
+        </Link>
+      )}
     </div>
   );
 }

@@ -103,7 +103,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
     return (
         <>
-            {trial?.active && <TrialBanner endsAt={trial.ends_at} />}
+            {trial?.active && <TrialBanner endsAt={trial.ends_at} scheduled={trial.scheduled} />}
             <AppShell>{children}</AppShell>
         </>
     )
