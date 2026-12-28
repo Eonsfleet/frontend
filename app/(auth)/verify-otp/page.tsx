@@ -17,7 +17,10 @@ function VerifyOtpContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   // New accounts arrive from the public sign-up form with their own kind of code.
-  const isSignup = searchParams.get("flow") === "register";
+  // "register" sets a password after the code; "signup" already has one.
+  const flow = searchParams.get("flow");
+  const hasPassword = flow === "signup";
+  const isSignup = flow === "register" || hasPassword;
   const fragment = useLinkFragment();
   const email = (isSignup ? fragment.get("email") : searchParams.get("email")) || "";
 
@@ -27,6 +30,10 @@ function VerifyOtpContent() {
     mutationFn: verifyOtp,
     onSuccess: (data) => {
       toast.success(data.message || "OTP Verified");
+      if (hasPassword) {
+        router.push("/login");
+        return;
+      }
       const values = `email=${encodeURIComponent(email)}&token=${encodeURIComponent(data.data.token)}`;
       router.push(
         isSignup ? `/reset-password?flow=register#${values}` : `/reset-password?${values}`,
