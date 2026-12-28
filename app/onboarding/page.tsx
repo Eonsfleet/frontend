@@ -5,7 +5,17 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createOrganisation, getOnboarding, startFreeTrial, type OrganisationDetails } from "@/lib/api/onboarding";
 import { requestPasswordReset, verifyOtp } from "@/lib/api/auth";
+import { getUser } from "@/lib/api/users";
 import { extractApiError } from "@/lib/utils";
+import { useAuthStore } from "@/store/authStore";
+
+/** The profile saved at sign-in has no organisation or role yet. */
+async function reloadProfile() {
+  const { user } = useAuthStore.getState();
+  if (!user) return;
+  const fresh = await getUser(user.id);
+  useAuthStore.setState({ user: fresh, organization: fresh.relationships?.organization ?? null });
+}
 
 const FIELDS = [
   ["name", "Organisation name", "text"],
@@ -42,7 +52,10 @@ export default function OnboardingPage() {
 
   const organisation = useMutation({
     mutationFn: createOrganisation,
-    onSuccess: () => refetch(),
+    onSuccess: async () => {
+      await reloadProfile();
+      await refetch();
+    },
     onError: fail("We couldn't save your organisation"),
   });
   const trial = useMutation({
