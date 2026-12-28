@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getOnboarding } from '@/lib/api/onboarding'
+import { getVehicleCover } from '@/lib/api/cover'
 import VehicleCoverCard from '@/components/onboarding/VehicleCoverCard'
 import {
     ArrowRight,
@@ -32,6 +33,7 @@ export default function SubscriptionOverviewPage() {
     // Present only while nothing has become a paid, active plan.
     const onboarding = useQuery({ queryKey: ['onboarding'], queryFn: getOnboarding }).data
     const trial = onboarding?.trial
+    const cover = useQuery({ queryKey: ['vehicle-cover'], queryFn: getVehicleCover, enabled: !!onboarding?.places_limited && !trial }).data
     const subscriptionQuery = useQuery({
         queryKey: ['org-subscription'],
         queryFn: billing.getOrganizationSubscription,
@@ -83,14 +85,17 @@ export default function SubscriptionOverviewPage() {
     const status = billing.normalizeSubscriptionStatus(subscription?.status)
     const vehicleLimit = subscription?.vehicle_limit ?? null
     const vehicleCount = subscription?.registered_vehicle_count ?? subscription?.vehicle_count ?? 0
-    const limit = subscription?.paid_capacity || vehicleLimit
+    const paidPlaces = subscription?.paid_capacity ?? 0
     // New sign-ups see the places in use; others see registered vehicles as before.
     const limited = !!onboarding?.places_limited && !trial
-    const used = subscription?.used_capacity ?? 0
+    const used = cover?.places.used ?? 0
     const shown = limited ? used : vehicleCount
+    const places = limited ? (cover?.places.paid ?? 0) : paidPlaces
+    const limit = places || vehicleLimit
     const vehicleUsage = limit && limit > 0 ? Math.min(100, Math.round((shown / limit) * 100)) : 0
+    // The plan record stays active after a block lapses; show what the customer has.
+    const coverStopped = !!cover && cover.places.paid === 0 && cover.late.some(l => l.state === 'lapsed')
     const capabilities = subscription?.capabilities ?? []
-    const paidPlaces = subscription?.paid_capacity ?? 0
     // One cycle gives one figure; a mix of cycles has no single total.
     const recurring = subscription?.recurring_prices?.length === 1 ? subscription.recurring_prices[0] : null
 
@@ -117,7 +122,7 @@ export default function SubscriptionOverviewPage() {
                         <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">Billing Center</p>
                         <div className="mt-2 flex flex-wrap items-center gap-3">
                             <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Subscription & Billing</h1>
-                            <SubscriptionStatusBadge status={status} />
+                            <SubscriptionStatusBadge status={coverStopped ? 'SUSPENDED' : cover?.late.length ? 'PAST_DUE' : status} />
                         </div>
                         <p className="mt-2 text-sm leading-6 text-slate-500">
                             Manage the active plan, billable capacity, invoices, and subscription payments from one tidy workspace.
@@ -175,7 +180,7 @@ export default function SubscriptionOverviewPage() {
                         <p className="text-sm font-medium text-slate-500">{limited ? 'Vehicle places in use' : 'Billable vehicles'}</p>
                         <div className="mt-2 flex items-end justify-between gap-3">
                             <p className="text-3xl font-semibold tracking-tight text-slate-950">{shown.toLocaleString()}</p>
-                            <p className="text-sm font-medium text-slate-500">{paidPlaces ? `${paidPlaces.toLocaleString()} paid for` : vehicleLimit ? `${vehicleLimit.toLocaleString()} limit` : 'No fixed limit'}</p>
+                            <p className="text-sm font-medium text-slate-500">{places ? `${places.toLocaleString()} paid for` : vehicleLimit ? `${vehicleLimit.toLocaleString()} limit` : limited ? 'None paid for' : 'No fixed limit'}</p>
                         </div>
                         <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
                             <span className="block h-full rounded-full bg-blue-600" style={{ width: `${limit ? vehicleUsage : shown > 0 ? 100 : 0}%` }} />

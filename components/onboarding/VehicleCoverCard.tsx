@@ -31,14 +31,15 @@ export default function VehicleCoverCard() {
   const covered = data.vehicles.filter((v) => v.cover === "prepaid");
   const uncovered = data.vehicles.filter((v) => v.cover === "uncovered");
   if (!data.late.length && !uncovered.length) return null;
+  const places = (n: number) => `${n} vehicle place${n === 1 ? "" : "s"}`;
 
   return (
     <section className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
       {data.late.map((late) => (
         <p role="alert" key={`${late.state}-${late.due_on}`}>
           {late.state === "grace"
-            ? `A renewal for ${late.vehicle_places} vehicle places was due on ${late.due_on}. Pay before ${late.lapses_on} to keep them.`
-            : `The cover for ${late.vehicle_places} vehicle places has stopped because the renewal due on ${late.due_on} is unpaid.`}{" "}
+            ? `A renewal for ${places(late.vehicle_places)} was due on ${late.due_on}. Pay before ${late.lapses_on} to keep your cover.`
+            : `The cover for ${places(late.vehicle_places)} has stopped because the renewal due on ${late.due_on} is unpaid.`}{" "}
           <Link href="/subscription/invoices" className="font-semibold underline">View invoices</Link>
         </p>
       ))}
