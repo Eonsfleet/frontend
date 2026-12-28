@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getOnboarding } from '@/lib/api/onboarding'
+import VehicleCoverCard from '@/components/onboarding/VehicleCoverCard'
 import {
     ArrowRight,
     CalendarClock,
@@ -95,6 +96,7 @@ export default function SubscriptionOverviewPage() {
 
     return (
         <div className="space-y-5">
+            {limited && <VehicleCoverCard />}
             {trial && (
                 <section role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-5 text-sm text-blue-900">
                     <p>
