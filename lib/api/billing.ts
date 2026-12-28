@@ -6,6 +6,8 @@ import type { BillingCycle, InvoiceStatus, Money, PaymentStatus, SubscriptionSta
 export interface OrganizationSubscription {
     /** Vehicle places bought; 0 until something is paid for. */
     paid_capacity?: number
+    /** Places holding an active vehicle. */
+    used_capacity?: number
     price_basis?: 'per_vehicle' | 'flat' | null
     /** What is billed each cycle, including tax, in Naira. */
     recurring_prices?: { billing_cycle: string; currency: string; amount: number }[]
@@ -41,6 +43,7 @@ export interface SubscriptionApiResponse {
         id: number
         attributes: {
             paid_capacity?: number
+            used_capacity?: number
             price_basis?: 'per_vehicle' | 'flat' | null
             recurring_prices?: { billing_cycle: string; currency: string; amount: number }[]
             started_at: string
@@ -191,6 +194,7 @@ export const getOrganizationSubscription = async (): Promise<OrganizationSubscri
         },
         capabilities,
         paid_capacity: Number(rawData.attributes.paid_capacity ?? 0),
+        used_capacity: Number(rawData.attributes.used_capacity ?? 0),
         price_basis: rawData.attributes.price_basis ?? null,
         recurring_prices: rawData.attributes.recurring_prices ?? [],
         vehicle_limit: rawData.relationships.plan.vehicle_limit ?? null,

@@ -13,6 +13,8 @@ export interface Onboarding {
     /** A plan is paid for and starts when the trial ends. */
     scheduled?: boolean;
   } | null;
+  /** Vehicles can only be activated up to the places bought (new sign-ups). */
+  places_limited?: boolean;
 }
 
 /** Null while the new sign-up is switched off: the API answers 404. */
