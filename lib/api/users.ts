@@ -38,6 +38,11 @@ export const updateUser = async (
   return response.data;
 };
 
+export const getUser = async (id: string | number): Promise<UserProfile> => {
+  const response = await apiClient.get<{ data: UserProfile }>(`/users/${id}`);
+  return response.data.data;
+};
+
 export const updatePassword = async (
   data: UpdatePasswordPayload,
 ): Promise<{ message: string }> => {

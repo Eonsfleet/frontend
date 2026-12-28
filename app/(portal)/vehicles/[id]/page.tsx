@@ -4,6 +4,7 @@ import React from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { getVehicleById, deleteVehicle } from '@/lib/api/vehicles'
+import ActivationButton from '@/components/onboarding/ActivationButton'
 import { VehicleDetails } from '@/components/vehicles/VehicleDetails'
 import { VehicleTelemetrySetupCard } from '@/components/analytics/telemetry/VehicleTelemetrySetupCard'
 import { Button } from '@/components/ui/button'
@@ -87,6 +88,7 @@ export default function VehicleDetailPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
+                    <ActivationButton vehicleId={id} activatedAt={vehicle.attributes.activated_at} />
                     <Button
                         variant="outline"
                         className="border-slate-200 text-slate-600 hover:bg-white"

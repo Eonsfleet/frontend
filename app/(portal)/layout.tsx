@@ -9,6 +9,11 @@ import { capabilitiesFrom, getEntitlements } from '@/lib/api/entitlements'
 import { STALE_TIME_STATIC } from '@/lib/config'
 import { TRIAL_EXPIRED_ALLOWED_PATHS } from '@/hooks/useAccessControl'
 import AppShell from '@/components/layout/AppShell'
+import TrialBanner from '@/components/onboarding/TrialBanner'
+import { getOnboarding } from '@/lib/api/onboarding'
+
+/** Still open once a trial has ended: buying, and the customer's own profile. */
+const AFTER_TRIAL_PATHS = ['/subscription', '/profile']
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
     const [mounted, setMounted] = useState(false)
@@ -40,10 +45,31 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         }
     }, [subscriptionStatus, pathname, router])
 
+    // Where a new sign-up has got to, and the trial's end. Null while switched off.
+    const { data: onboarding, isFetched: onboardingChecked } = useQuery({
+        queryKey: ['onboarding'],
+        queryFn: getOnboarding,
+        enabled: !!token,
+        staleTime: STALE_TIME_STATIC,
+        retry: false,
+    })
+    const unfinished = !!onboarding && onboarding.step !== 'done'
+    const trial = onboarding?.trial
+    // A customer who has bought has a subscription that is no longer on trial.
+    const trialOver = !!trial && !trial.active && !AFTER_TRIAL_PATHS.some(p => pathname.startsWith(p))
+
+    // Nothing tenant-specific is asked for until there is an organisation.
+    const ready = !!token && onboardingChecked && !unfinished
+
+    useEffect(() => {
+        if (unfinished) router.replace('/onboarding')
+        else if (trialOver) router.replace('/trial-ended')
+    }, [unfinished, trialOver, router])
+
     const { data: sub } = useQuery({
         queryKey: ['org-subscription'],
         queryFn: getOrganizationSubscription,
-        enabled: !!token,
+        enabled: ready,
         staleTime: STALE_TIME_STATIC,
     })
 
@@ -51,7 +77,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     const { data: entitlements } = useQuery({
         queryKey: ['entitlements'],
         queryFn: getEntitlements,
-        enabled: !!token,
+        enabled: ready,
         staleTime: STALE_TIME_STATIC,
         retry: false,
     })
@@ -73,5 +99,12 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     if (!mounted || !_hasHydrated) return null
     if (!token) return null
 
-    return <AppShell>{children}</AppShell>
+    if (!onboardingChecked || unfinished) return null
+
+    return (
+        <>
+            {trial?.active && <TrialBanner endsAt={trial.ends_at} />}
+            <AppShell>{children}</AppShell>
+        </>
+    )
 }

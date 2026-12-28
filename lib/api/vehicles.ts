@@ -156,6 +156,10 @@ export const deleteVehicle = async (id: string | number): Promise<void> => {
   await apiClient.delete(`/vehicles/${id}`);
 };
 
+export const setVehicleActive = async (id: string | number, active: boolean): Promise<void> => {
+  await apiClient.post(`/vehicles/${id}/${active ? "activate" : "deactivate"}`);
+};
+
 export const assignDriver = async (
   vehicleId: string | number,
   driverId: string | number,

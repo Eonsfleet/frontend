@@ -18,6 +18,7 @@ export interface VehicleAttributes {
     chasis_number: string
     registration_number: string
     display_number: string
+    activated_at?: string | null
     device_id: string | null
     tracker_id?: string | null
     body_type: string
