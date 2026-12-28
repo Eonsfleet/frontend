@@ -29,7 +29,8 @@ import { cn } from '@/lib/utils'
 
 export default function SubscriptionOverviewPage() {
     // Present only while nothing has become a paid, active plan.
-    const trial = useQuery({ queryKey: ['onboarding'], queryFn: getOnboarding }).data?.trial
+    const onboarding = useQuery({ queryKey: ['onboarding'], queryFn: getOnboarding }).data
+    const trial = onboarding?.trial
     const subscriptionQuery = useQuery({
         queryKey: ['org-subscription'],
         queryFn: billing.getOrganizationSubscription,
@@ -120,6 +121,11 @@ export default function SubscriptionOverviewPage() {
                         <Button asChild variant="outline" className="h-9">
                             <Link href="/subscription/invoices"><FileText className="mr-2 h-4 w-4" /> Invoices</Link>
                         </Button>
+                        {onboarding && paidPlaces > 0 && (
+                            <Button asChild variant="outline" className="h-9">
+                                <Link href="/checkout">Add vehicles</Link>
+                            </Button>
+                        )}
                         <Button asChild className="h-9 bg-blue-600 text-white hover:bg-blue-700">
                             <Link href="/subscription/plan">Manage plan <ArrowRight className="ml-2 h-4 w-4" /></Link>
                         </Button>
